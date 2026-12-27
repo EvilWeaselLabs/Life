@@ -40,13 +40,13 @@ LF.Sample = (function () {
       { title: 'Holiday', start: D.add(t, 70), end: D.add(t, 80), startTime: '', calendar: 'personal', notes: 'Book the airport parking.' }
     ];
     const gifts = [
-      { contactId: p.ada, title: 'Walking poles', status: 'idea', price: 45, link: 'example.com/poles' },
-      { contactId: p.ada, title: 'Coffee subscription', status: 'idea', price: 30 },
-      { contactId: p.ada, title: 'Scarf', status: 'given', occasion: 'Birthday', year: y - 1, price: 25, date: D.add(t, -356) },
-      { contactId: p.ben, title: 'Record: something rare', status: 'idea', price: 40 },
-      { contactId: p.ben, title: 'Board game', status: 'given', occasion: 'Christmas', year: y - 1, price: 35, date: (y - 1) + '-12-25' },
-      { contactId: p.eli, title: 'Dinosaur kit', status: 'bought', occasion: 'Birthday', year: D.year(D.add(t, 25)), price: 20 },
-      { contactId: p.fern, title: 'Garden voucher', status: 'given', occasion: 'Birthday', year: D.year(D.add(t, -20)), price: 30, date: D.add(t, -20) }
+      { contactIds: [p.ada], title: 'Walking poles', status: 'idea', price: 45, link: 'example.com/poles' },
+      { contactIds: [p.ada], title: 'Coffee subscription', status: 'idea', price: 30 },
+      { contactIds: [p.ada], title: 'Scarf', status: 'given', occasion: 'Birthday', year: y - 1, price: 25, date: D.add(t, -356) },
+      { contactIds: [p.ben], title: 'Record: something rare', status: 'idea', price: 40 },
+      { contactIds: [p.ben], title: 'Board game', status: 'given', occasion: 'Christmas', year: y - 1, price: 35, date: (y - 1) + '-12-25' },
+      { contactIds: [p.eli], title: 'Dinosaur kit', status: 'bought', occasion: 'Birthday', year: D.year(D.add(t, 25)), price: 20 },
+      { contactIds: [p.fern], title: 'Garden voucher', status: 'given', occasion: 'Birthday', year: D.year(D.add(t, -20)), price: 30, date: D.add(t, -20) }
     ];
     for (const r of [...contacts, ...events, ...gifts]) r.sample = true;
     LF.Store.putMany('contacts', contacts);

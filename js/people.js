@@ -97,11 +97,13 @@ LF.People = (function () {
       }
     };
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
-    chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'), ...tags().map(t => chip(t, t)));
+    chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
+      ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)),
+      h('button', { class: 'chip chip-add', html: LF.icon('plus', 14), title: 'New tag', 'aria-label': 'New tag', onclick: () => LF.Tags.create() }));
     search.addEventListener('input', () => { query = search.value; fill(); });
     const sortSel = LF.select(sort, [['name', 'Name'], ['birthday', 'Next birthday'], ['recent', 'Recently added']], { class: 'mini-select', 'aria-label': 'Sort', onchange: e => { sort = e.target.value; fill(); } });
     pane.append(
-      h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('a', { class: 'icon-btn', href: '#/tags', html: LF.icon('tag'), title: 'Tags', 'aria-label': 'Tags' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
+      h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
       search, chips, rows);
     fill();
   }
@@ -117,7 +119,7 @@ LF.People = (function () {
     if (phone) quick.push(h('a', { class: 'quick', href: 'sms:' + phone.value.replace(/[^\d+]/g, '') }, LF.iconEl('note', 20), 'Message'));
     if (email) quick.push(h('a', { class: 'quick', href: 'mailto:' + email.value }, LF.iconEl('mail', 20), 'Email'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.Events.edit(null, { people: [c.id] }) }, LF.iconEl('calendar', 20), 'Plan'));
-    quick.push(h('button', { class: 'quick', onclick: () => LF.Gifts.edit(null, { contactId: c.id }) }, LF.iconEl('gift', 20), 'Gift idea'));
+    quick.push(h('button', { class: 'quick', onclick: () => LF.Gifts.edit(null, { contactIds: [c.id] }) }, LF.iconEl('gift', 20), 'Gift idea'));
 
     const info = h('div', { class: 'card info' });
     const line = (icon, label, value, href) => info.append(h(href ? 'a' : 'div', { class: 'info-line', href: href || null, target: href && /^https?:/.test(href) ? '_blank' : null, rel: 'noopener' },
@@ -150,7 +152,7 @@ LF.People = (function () {
         h('h2', { class: 'hero-name', text: name(c) }),
         c.nickname && (c.first || c.last) ? h('div', { class: 'muted', text: '"' + c.nickname + '"' }) : null,
         c.title || c.company ? h('div', { class: 'muted', text: [c.title, c.company].filter(Boolean).join(' at ') }) : null,
-        (c.tags || []).length ? h('div', { class: 'chips center' }, c.tags.map(t => h('span', { class: 'chip static', text: t }))) : null),
+        (c.tags || []).length ? h('div', { class: 'chips center' }, c.tags.map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t))) : null),
       h('div', { class: 'quick-row' }, quick),
       nb ? h('div', { class: 'card birthday-card', style: '--c:' + bcol },
         LF.iconEl('cake', 26),
@@ -276,7 +278,7 @@ LF.People = (function () {
       LF.field('How we met', f.howMet),
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete ' + name(c), onclick: async () => {
-        if (await LF.confirm('Delete ' + name(c) + ' and their gift notes? Events stay, without them.', 'Delete', true)) {
+        if (await LF.confirm('Delete ' + name(c) + ' and the gifts that are only for them? Events and shared gifts stay, without them.', 'Delete', true)) {
           LF.Store.remove('contacts', c.id);
           sheet.close();
           location.hash = '#/people';

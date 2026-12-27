@@ -4,6 +4,8 @@
 LF.App = (function () {
   const h = LF.h, D = LF.D;
   const $ = id => document.getElementById(id);
+  const ACCENTS = [['orange', 'Orange', '#ff8a3d'], ['amber', 'Amber', '#f5b453'], ['coral', 'Coral', '#ff6b6b'], ['rose', 'Rose', '#f472b6'],
+    ['violet', 'Violet', '#a78bfa'], ['blue', 'Blue', '#60a5fa'], ['teal', 'Teal', '#2dd4bf'], ['green', 'Green', '#84cc16']];
   const TABS = [['today', 'Today', 'sun'], ['calendar', 'Calendar', 'calendar'], ['people', 'People', 'people'], ['gifts', 'Gifts', 'gift']];
   let route = ['today'];
   let miniMonth = D.today().slice(0, 7) + '-01';
@@ -43,6 +45,8 @@ LF.App = (function () {
 
   function applyTheme() {
     const t = LF.settings().theme;
+    const accent = ACCENTS.find(a => a[0] === LF.settings().accent) || ACCENTS[0];
+    document.documentElement.style.setProperty('--accent-base', accent[2]);
     const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]').content = dark ? '#0b0b0c' : '#f7f6f2';
@@ -247,7 +251,12 @@ LF.App = (function () {
 
     const sec = (id, title, ...kids) => h('section', { class: 'set-sec', id: 'set-' + id }, h('h3', { text: title }), kids);
     const body = h('div', { class: 'settings' },
-      sec('look', 'Appearance', row('Theme', seg('theme', [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']]))),
+      sec('look', 'Appearance',
+        row('Mode', seg('theme', [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']])),
+        row('Colour', h('div', { class: 'accent-swatches' }, ACCENTS.map(([id, label, col]) => h('button', { type: 'button', class: 'swatch' + ((s.accent || 'orange') === id ? ' on' : ''), style: 'background:' + col, title: label, 'aria-label': label, onclick: e => {
+          set('accent', id);
+          e.target.parentElement.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b === e.target));
+        } }))))),
       sec('cal', 'Calendar',
         row('Week starts on', seg('weekStart', [[1, 'Monday'], [0, 'Sunday']])),
         row('Clock', seg('clock', [['24', '24 hour'], ['12', '12 hour']])),

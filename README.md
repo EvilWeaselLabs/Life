@@ -11,11 +11,11 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 - Events: title, all day or times, several days, repeat (every day, every weekday, every week, every 2 weeks, every month, every year, with an optional end date), calendar, location, people, a reminder that shows on Today ahead of time, and notes. A repeating event can lose a single day or all of them. Turn on Gift needed for a wedding, a new baby and the like: the event then shows on Today and Gifts until a gift is bought, like a birthday, and its detail sheet lists its gifts with Add gift.
 - Calendars: Personal, plus any you add, each with its own colour. Birthdays and dates, and Holidays and occasions, are worked out by the app. Holidays and occasions has the UK bank holidays for England and Wales, plus Valentine's Day, Shrove Tuesday (Pancake Day, Carnival), Mothering Sunday, Easter Sunday, Father's Day, Halloween, Bonfire Night, Remembrance Sunday, Christmas Eve and Day, and New Year's Eve. Any calendar can be hidden from the sidebar.
 - People: name, nickname, photo, birthday (the year is optional), phones, emails, addresses, links, company and job title, tags, other yearly dates such as an anniversary, family and friends (linked to other people in Life or just a name), how you met and notes. Call, Message and Email buttons, the next birthday and age, gifts, events with them coming up and the last few in the past. Search, filter by tag, favourites or gift list, and sort by name, next birthday or recently added. In the editor, tags are chips: type to see matching tags, pick one, or press Return or a comma to make a new one.
-- Tags (the tag button on People): every tag with how many people have it. Open one to remove people, add people from a searchable list, rename it everywhere or delete it. + makes a new tag.
-- Gifts: ideas, bought and given, each with the person or event, occasion, year, price, link and notes. Gift reminders start 1 day to 2 months before (Settings). Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box and their gift history by year.
+- Tags: tap any tag (on People or on a person's page) to open it: remove people, add people from a searchable list, rename it everywhere or delete it. The + after the tags on People makes a new one, and the back arrow lists every tag with how many people have it.
+- Gifts: ideas, bought and given, each for one or more people (or an event), with the occasion, year, price, link and notes. A shared gift shows on each person's page, with who else it is for. Gift reminders start 1 day to 2 months before (Settings). Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box and their gift history by year.
 - Search (`/` or Cmd K): people, events (with the next or last date), gifts and notes.
 - Import contacts from a .vcf file exported from iPhone, Mac or Google Contacts. People already in Life with the same name only have their empty details filled in.
-- Light and dark themes, following the system by default.
+- Light and dark modes (following the system by default) and a choice of colour: orange, amber, coral, rose, violet, blue, teal or green. The colour also tints the backgrounds.
 
 ## Keyboard
 
@@ -102,17 +102,17 @@ One JSON document, made to be easy to read by people and by tools (a local AI mo
     "repeat": { "freq": "weekly", "interval": 1, "until": "2027-06-30" }, "skip": ["2027-02-09"], "gift": false
   }],
   "gifts": [{
-    "id": "jkl", "contactId": "abc", "title": "Walking poles", "status": "idea", "occasion": "Birthday",
+    "id": "jkl", "contactIds": ["abc", "def"], "title": "Walking poles", "status": "idea", "occasion": "Birthday",
     "year": 2027, "price": 45, "link": "", "date": "", "notes": "", "eventId": ""
   }],
   "calendars": [{ "id": "personal", "name": "Personal", "colour": "#f5b453", "hidden": false }],
-  "settings": { "theme": "system", "weekStart": 1, "clock": "24", "giftLeadDays": 30, "christmasGifts": true, "currency": "\u00a3", "ahead": 60 }
+  "settings": { "theme": "system", "accent": "orange", "weekStart": 1, "clock": "24", "giftLeadDays": 30, "christmasGifts": true, "currency": "\u00a3", "ahead": 60 }
 }
 ```
 
 - Dates are `YYYY-MM-DD` and times `HH:MM`, in local time. A birthday or yearly date without a year is `--MM-DD`. An all-day event has an empty `startTime`.
 - `repeat.freq` is `daily`, `weekdays`, `weekly`, `monthly` or `yearly`. `skip` lists days removed from a repeating event.
-- Gift `status` is `idea`, `bought` or `given`. An idea with no `year` is for any occasion. A gift for an event has `eventId` (and `occasion` holds the event's title); its `contactId` is optional. For a repeating event, `year` says which time it is for.
+- Gift `status` is `idea`, `bought` or `given`. An idea with no `year` is for any occasion. `contactIds` lists the people a gift is for (older gifts may have a single `contactId`). A gift for an event has `eventId` (and `occasion` holds the event's title); its people are optional. For a repeating event, `year` says which time it is for.
 - An event with `gift: true` needs a gift.
 - `remind` is how many days before an event it shows on Today.
 - `updated` is a millisecond timestamp used for merging. A deleted record stays as `{"id", "deleted": true, "updated"}` for 180 days so other devices learn of the deletion.

@@ -8,7 +8,7 @@ LF.Store = (function () {
     { id: 'birthdays', name: 'Birthdays and dates', colour: '#f78fb3', fixed: true },
     { id: 'holidays', name: 'Holidays and occasions', colour: '#63b3ed', fixed: true }
   ];
-  const SETTINGS = { theme: 'system', weekStart: 1, clock: '24', giftLeadDays: 30, christmasGifts: true, currency: '\u00a3', ahead: 60 };
+  const SETTINGS = { theme: 'system', accent: 'orange', weekStart: 1, clock: '24', giftLeadDays: 30, christmasGifts: true, currency: '\u00a3', ahead: 60 };
   const TOMBSTONE_DAYS = 180;
 
   let doc = blank();
@@ -58,7 +58,16 @@ LF.Store = (function () {
     return out;
   }
 
-  const save = LF.debounce(() => { setKV('doc', doc).catch(err => LF.toastError('Could not save on this device: ' + err.message)); }, 150);
+  // Writes once per burst of changes, before the page can close.
+  let saving = false;
+  function save() {
+    if (saving) return;
+    saving = true;
+    queueMicrotask(() => {
+      saving = false;
+      setKV('doc', doc).catch(err => LF.toastError('Could not save on this device: ' + err.message));
+    });
+  }
 
   function changed(fromSync) {
     save();
@@ -103,7 +112,16 @@ LF.Store = (function () {
     if (i < 0) return;
     doc[type][i] = { id, deleted: true, updated: Math.max(Date.now(), (doc[type][i].updated || 0) + 1) };
     if (type === 'contacts') {
-      for (const g of all('gifts').filter(g => g.contactId === id)) remove('gifts', g.id);
+      for (const g of all('gifts')) {
+        const ids = g.contactIds || (g.contactId ? [g.contactId] : []);
+        if (!ids.includes(id)) continue;
+        const rest = ids.filter(x => x !== id);
+        if (!rest.length && !g.eventId) { remove('gifts', g.id); continue; }
+        const left = Object.assign({}, g, { contactIds: rest });
+        delete left.contactId;
+        if (!rest.length) delete left.contactIds;
+        put('gifts', left);
+      }
     }
     changed();
   }

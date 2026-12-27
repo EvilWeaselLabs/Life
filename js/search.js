@@ -22,7 +22,7 @@ LF.Search = (function () {
         const next = LF.Occ.nextOf(ev, today);
         return { ev, date: next || ev.start, upcoming: !!next };
       }).sort((a, b) => (b.upcoming - a.upcoming) || (a.upcoming ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date))).slice(0, 20);
-      const gifts = LF.Store.all('gifts').filter(g => hit([g.title, g.notes, g.occasion, g.year, LF.People.name(LF.Store.get('contacts', g.contactId))].join(' '))).slice(0, 12);
+      const gifts = LF.Store.all('gifts').filter(g => hit([g.title, g.notes, g.occasion, g.year, ...LF.Gifts.peopleOf(g).map(LF.People.name)].join(' '))).slice(0, 12);
 
       const close = () => s.close();
       if (people.length) results.append(h('h3', { text: 'People' }), h('div', { class: 'card' }, people.map(c => h('a', { class: 'person-row', href: '#/people/' + c.id, onclick: close },

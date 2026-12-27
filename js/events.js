@@ -86,7 +86,7 @@ LF.Events = (function () {
   function giftBlock(ev, o, close) {
     const gifts = LF.Gifts.forEvent(ev, o.date);
     if (!ev.gift && !gifts.length) return null;
-    const add = () => { close(); LF.Gifts.edit(null, { eventId: ev.id, occasion: ev.title, year: D.year(o.date), contactId: (ev.people || [])[0] }); };
+    const add = () => { close(); LF.Gifts.edit(null, { eventId: ev.id, occasion: ev.title, year: D.year(o.date), contactIds: (ev.people || []).slice() }); };
     return h('div', { class: 'block-s' },
       h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add gift', onclick: add })),
       h('div', { class: 'card' }, gifts.length ? h('div', { class: 'gift-list' }, gifts.map(g => LF.Gifts.row(g, false))) : h('p', { class: 'muted small pad-s', text: 'No gift yet. It shows on Today ' + LF.settings().giftLeadDays + (LF.settings().giftLeadDays === 1 ? ' day' : ' days') + ' before.' })));

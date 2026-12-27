@@ -109,5 +109,5 @@ LF.Tags = (function () {
     location.hash = '#/tags';
   }
 
-  return { render };
+  return { render, create };
 })();

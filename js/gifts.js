@@ -8,7 +8,11 @@ LF.Gifts = (function () {
   let year = new Date().getFullYear();
   let query = '';
 
-  const forContact = id => LF.Store.all('gifts').filter(g => g.contactId === id);
+  // The people a gift is for; older gifts have a single contactId.
+  const ids = g => g.contactIds || (g.contactId ? [g.contactId] : []);
+  const peopleOf = g => ids(g).map(id => LF.Store.get('contacts', id)).filter(Boolean);
+  const names = list => list.length < 3 ? list.join(' and ') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  const forContact = id => LF.Store.all('gifts').filter(g => ids(g).includes(id));
 
   // Birthdays and Christmas for people with gift reminders, from a day for a number of days.
   function occasions(from, days) {
@@ -81,33 +85,36 @@ LF.Gifts = (function () {
     quick.addEventListener('keydown', e => {
       if (e.key === 'Enter' && quick.value.trim()) {
         e.preventDefault();
-        LF.Store.put('gifts', { contactId: c.id, title: quick.value.trim(), status: 'idea' });
+        LF.Store.put('gifts', { contactIds: [c.id], title: quick.value.trim(), status: 'idea' });
         LF.toast('Idea saved');
       }
     });
     const byYear = {};
     for (const g of given) (byYear[g.year || 'Undated'] = byYear[g.year || 'Undated'] || []).push(g);
     return h('section', { class: 'block' },
-      h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => edit(null, { contactId: c.id }) })),
+      h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => edit(null, { contactIds: [c.id] }) })),
       h('div', { class: 'card' },
-        open.length ? h('div', { class: 'gift-list' }, open.map(g => row(g, false))) : h('p', { class: 'muted small pad-s', text: 'No ideas yet. Jot them down when they come to you.' }),
+        open.length ? h('div', { class: 'gift-list' }, open.map(g => row(g, false, c.id))) : h('p', { class: 'muted small pad-s', text: 'No ideas yet. Jot them down when they come to you.' }),
         h('div', { class: 'quick-add' }, LF.iconEl('plus', 16), quick)),
       Object.keys(byYear).length ? h('div', { class: 'given-history' },
         Object.keys(byYear).sort((a, b) => b.localeCompare(a)).map(y => h('div', { class: 'given-year' },
           h('div', { class: 'given-year-label', text: y }),
-          h('div', { class: 'gift-list' }, byYear[y].map(g => row(g, false)))))) : null);
+          h('div', { class: 'gift-list' }, byYear[y].map(g => row(g, false, c.id)))))) : null);
   }
 
-  function row(g, showPerson) {
-    const c = g.contactId ? LF.Store.get('contacts', g.contactId) : null;
-    const meta = [g.status !== 'idea' || g.year ? [g.occasion, g.year].filter(Boolean).join(' ') : '', LF.money(g.price)].filter(Boolean).join(' \u00b7 ');
+  // One gift; showPerson puts the names first, and forId names the others it is shared with.
+  function row(g, showPerson, forId) {
+    const people = peopleOf(g);
+    const c = people[0] || null;
+    const others = forId ? people.filter(p => p.id !== forId) : [];
+    const meta = [others.length ? 'with ' + names(others.map(LF.People.shortName)) : '', g.status !== 'idea' || g.year ? [g.occasion, g.year].filter(Boolean).join(' ') : '', LF.money(g.price)].filter(Boolean).join(' \u00b7 ');
     const next = g.status === 'idea' ? 'bought' : g.status === 'bought' ? 'given' : null;
     return h('div', { class: 'gift-row status-' + g.status },
       h('button', { class: 'gift-dot', title: next ? 'Mark as ' + STATUS[next].toLowerCase() : 'Given', 'aria-label': next ? 'Mark as ' + STATUS[next].toLowerCase() : 'Given', html: g.status === 'given' ? LF.icon('check', 14) : '', onclick: () => next && advance(g, next) }),
       h('button', { class: 'gift-main', onclick: () => edit(g) },
-        showPerson && c ? LF.avatar(c, 22) : null,
+        showPerson && c ? h('span', { class: 'avatar-stack' }, people.slice(0, 3).map(p => LF.avatar(p, 22))) : null,
         h('span', { class: 'gift-text' },
-          h('span', { class: 'gift-title', text: (showPerson && c ? LF.People.shortName(c) + ': ' : showPerson && g.eventId ? (g.occasion || 'Event') + ': ' : '') + (g.title || 'Gift') }),
+          h('span', { class: 'gift-title', text: (showPerson && c ? names(people.map(LF.People.shortName)) + ': ' : showPerson && g.eventId ? (g.occasion || 'Event') + ': ' : '') + (g.title || 'Gift') }),
           meta ? h('span', { class: 'gift-meta', text: meta }) : null),
         h('span', { class: 'state state-' + (g.status === 'idea' ? 'ideas' : g.status), text: STATUS[g.status] })),
       g.link ? h('a', { class: 'icon-btn small', href: /^https?:/.test(g.link) ? g.link : 'https://' + g.link, target: '_blank', rel: 'noopener', html: LF.icon('link', 16), 'aria-label': 'Open link' }) : null);
@@ -116,7 +123,7 @@ LF.Gifts = (function () {
   // Moving an idea on asks which occasion it is for, defaulting to the next one.
   function advance(g, status) {
     if (!g.year || !g.occasion) {
-      const c = LF.Store.get('contacts', g.contactId);
+      const c = peopleOf(g)[0];
       const next = c ? occasions(D.today(), 366).find(o => !o.ev && o.contact.id === c.id) : null;
       g.occasion = g.occasion || (next ? next.name : 'Birthday');
       g.year = g.year || (next ? next.year : new Date().getFullYear());
@@ -130,7 +137,7 @@ LF.Gifts = (function () {
   function edit(g, preset) {
     const isNew = !g;
     const rec = g ? Object.assign({}, g) : Object.assign({ status: 'idea' }, preset || {});
-    const people = LF.People.picker(rec.contactId ? [rec.contactId] : [], true);
+    const people = LF.People.picker(ids(rec));
     const ev = rec.eventId ? LF.Store.get('events', rec.eventId) : null;
     const eventBox = rec.eventId ? h('div', { class: 'linked-event' }, LF.iconEl('calendar', 18), h('span', { class: 'grow', text: (ev ? ev.title : rec.occasion || 'Event') + (rec.year ? ' ' + rec.year : '') }),
       h('button', { type: 'button', class: 'text-btn', text: 'Unlink', onclick: () => { delete rec.eventId; eventBox.remove(); } })) : null;
@@ -162,9 +169,11 @@ LF.Gifts = (function () {
     const sheet = LF.sheet.open({
       title: isNew ? 'New gift' : 'Gift', body, doneLabel: 'Save',
       done: () => {
-        rec.contactId = people.lfValue()[0] || '';
+        rec.contactIds = people.lfValue();
+        delete rec.contactId;
+        if (!rec.contactIds.length) delete rec.contactIds;
         rec.title = f.title.value.trim();
-        if (!rec.contactId && !rec.eventId) { LF.toastError('Choose who it is for'); return false; }
+        if (!rec.contactIds && !rec.eventId) { LF.toastError('Choose who it is for'); return false; }
         if (!rec.title) { LF.toastError('Say what the gift is'); return false; }
         rec.status = f.status.value;
         rec.occasion = f.occasion.value;
@@ -186,19 +195,19 @@ LF.Gifts = (function () {
     const coming = occasions(today, 120);
     const all = LF.Store.all('gifts');
     const q = LF.fold(query).trim();
-    const match = g => !q || LF.fold([g.title, g.notes, g.occasion, LF.People.name(LF.Store.get('contacts', g.contactId))].join(' ')).includes(q);
+    const match = g => !q || LF.fold([g.title, g.notes, g.occasion, ...peopleOf(g).map(LF.People.name)].join(' ')).includes(q);
     const ideas = all.filter(g => g.status !== 'given' && match(g));
     const inYear = all.filter(g => +g.year === year && (g.status === 'given' || g.status === 'bought') && match(g));
     const spent = inYear.reduce((s, g) => s + (Number(g.price) || 0), 0);
     const years = [...new Set(all.map(g => +g.year).filter(Boolean).concat(new Date().getFullYear()))].sort((a, b) => b - a);
 
     const ideaGroups = {};
-    for (const g of ideas) { const k = g.contactId || 'ev:' + (g.eventId || ''); (ideaGroups[k] = ideaGroups[k] || []).push(g); }
+    for (const g of ideas) { const k = ids(g).slice().sort().join(',') || 'ev:' + (g.eventId || ''); (ideaGroups[k] = ideaGroups[k] || []).push(g); }
     const search = h('input', { type: 'search', class: 'search-input', placeholder: 'Search gifts', value: query });
     search.addEventListener('input', LF.debounce(() => { query = search.value; render(main); const s = main.querySelector('.search-input'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 200));
 
     const yearPerson = {};
-    for (const g of inYear) (yearPerson[g.contactId] = yearPerson[g.contactId] || []).push(g);
+    for (const g of inYear) for (const id of ids(g)) (yearPerson[id] = yearPerson[id] || []).push(g);
 
     main.replaceChildren(h('div', { class: 'page' },
       h('div', { class: 'list-head' }, h('h1', { text: 'Gifts' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a gift', 'aria-label': 'Add a gift', onclick: () => edit(null) })),
@@ -220,10 +229,11 @@ LF.Gifts = (function () {
               h('div', { class: 'idea-person' }, LF.iconEl('calendar', 20), h('b', { text: (first.occasion || 'Event') + (first.year ? ' ' + first.year : '') })),
               h('div', { class: 'gift-list' }, ideaGroups[id].map(g => row(g, false))));
           }
-          const c = LF.Store.get('contacts', id);
-          if (!c) return null;
+          const group = id.split(',').map(x => LF.Store.get('contacts', x)).filter(Boolean);
+          if (!group.length) return null;
           return h('div', { class: 'card idea-group' },
-            h('a', { class: 'idea-person', href: '#/people/' + id }, LF.avatar(c, 28), h('b', { text: LF.People.name(c) })),
+            group.length === 1 ? h('a', { class: 'idea-person', href: '#/people/' + group[0].id }, LF.avatar(group[0], 28), h('b', { text: LF.People.name(group[0]) }))
+              : h('div', { class: 'idea-person' }, h('span', { class: 'avatar-stack' }, group.slice(0, 3).map(c => LF.avatar(c, 28))), h('b', { text: names(group.map(LF.People.shortName)) })),
             h('div', { class: 'gift-list' }, ideaGroups[id].map(g => row(g, false))));
         })) : h('p', { class: 'muted pad-s', text: q ? 'No ideas match.' : 'No ideas yet.' })),
       h('section', { class: 'block' },
@@ -239,5 +249,5 @@ LF.Gifts = (function () {
           : h('p', { class: 'muted pad-s', text: 'Nothing logged for ' + year + '.' }))));
   }
 
-  return { render, section, edit, occasions, stateChip, forContact, forEvent, row, occTarget, occIcon, who, OCCASIONS };
+  return { render, section, edit, occasions, stateChip, forContact, forEvent, row, occTarget, occIcon, who, ids, peopleOf, OCCASIONS };
 })();
