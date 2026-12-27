@@ -32,10 +32,10 @@ LF.Sample = (function () {
       { title: 'Climbing', start: D.add(t, -14), end: D.add(t, -14), startTime: '18:30', endTime: '20:30', calendar: 'personal', repeat: { freq: 'weekly', interval: 1 }, people: [p.cleo] },
       { title: 'Design review', start: D.add(t, 2), end: D.add(t, 2), startTime: '10:00', endTime: '11:00', calendar: 'personal', people: [p.dev] },
       { title: 'Stand-up', start: D.add(t, -30), end: D.add(t, -30), startTime: '09:15', endTime: '09:30', calendar: 'personal', repeat: { freq: 'weekdays', interval: 1 } },
-      { title: 'Weekend away', start: D.add(t, 18), end: D.add(t, 20), startTime: '', calendar: 'personal', location: 'The coast', people: [p.ada, p.ben], remind: 7 },
+      { title: 'Weekend away', start: D.add(t, 18), end: D.add(t, 20), startTime: '', calendar: 'personal', location: 'The coast', people: [p.ada, p.ben], reminders: [7, 1] },
       { title: 'Sunday lunch at Fern\u2019s', start: D.add(t, 5), end: D.add(t, 5), startTime: '13:00', endTime: '16:00', calendar: 'personal', people: [p.fern, p.eli] },
-      { title: 'Car MOT', start: D.add(t, 12), end: D.add(t, 12), startTime: '08:30', endTime: '09:30', calendar: 'personal', remind: 14, notes: 'Bring the logbook.' },
-      { title: 'Pay rent', start: D.make(y, D.month(t), 1), end: D.make(y, D.month(t), 1), startTime: '', calendar: 'personal', repeat: { freq: 'monthly', interval: 1 }, remind: 2 },
+      { title: 'Car MOT', start: D.add(t, 12), end: D.add(t, 12), startTime: '08:30', endTime: '09:30', calendar: 'personal', reminders: [30, 7, 1], notes: 'Bring the logbook.' },
+      { title: 'Pay rent', start: D.make(y, D.month(t), 1), end: D.make(y, D.month(t), 1), startTime: '', calendar: 'personal', repeat: { freq: 'monthly', interval: 1 }, reminders: [2] },
       { title: 'Gig with Ben', start: D.add(t, -365), end: D.add(t, -365), startTime: '20:00', endTime: '23:00', calendar: 'personal', people: [p.ben], location: 'The Example Hall' },
       { title: 'Holiday', start: D.add(t, 70), end: D.add(t, 80), startTime: '', calendar: 'personal', notes: 'Book the airport parking.' }
     ];

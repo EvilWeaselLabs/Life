@@ -228,6 +228,11 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 5px;
 .fav { color: var(--accent); }
 .fav svg { fill: currentColor; }
 .todo-icon { color: var(--c, var(--accent)); }
+.todo-row.due { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.todo-row.due .todo-icon { color: var(--accent); }
+.state-due { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.lead-picker { margin: 0; }
+.set-row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
 .occ-date { width: 34px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; flex: none; }
 .occ-date b { font: 600 19px var(--serif); }
 .occ-date span { font-size: 11px; color: var(--muted); text-transform: uppercase; }

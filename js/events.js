@@ -4,7 +4,8 @@
 LF.Events = (function () {
   const h = LF.h, D = LF.D;
   const REPEATS = [['', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['fortnightly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year']];
-  const REMINDS = [['', 'No reminder'], ['0', 'On the day'], ['1', '1 day before'], ['2', '2 days before'], ['3', '3 days before'], ['7', '1 week before'], ['14', '2 weeks before'], ['30', '1 month before']];
+  // Reminder times of an event; older events have a single remind.
+  const leadsOf = ev => ev.reminders || (ev.remind != null ? [ev.remind] : []);
 
   function repeatValue(r) {
     if (!r || !r.freq) return '';
@@ -65,7 +66,6 @@ LF.Events = (function () {
     const cal = LF.Store.calendarMap()[ev.calendar] || LF.Store.calendarMap().personal;
     const ppl = (ev.people || []).map(id => LF.Store.get('contacts', id)).filter(Boolean);
     const line = (icon, content) => h('div', { class: 'info-line' }, LF.iconEl(icon, 18), h('span', { class: 'info-value' }, content));
-    const remind = REMINDS.find(r => r[0] === (ev.remind == null ? '' : String(ev.remind)));
     const body = h('div', { class: 'ev-detail', style: '--c:' + o.colour },
       h('div', { class: 'ev-detail-head' }, h('span', { class: 'ev-dot' }), h('h2', { text: ev.title || 'Untitled' })),
       h('div', { class: 'muted', text: D.fmt(o.date, 'long') + ' \u00b7 ' + when(o) }),
@@ -73,7 +73,7 @@ LF.Events = (function () {
         repeatText(ev) ? line('repeat', repeatText(ev)) : null,
         ev.location ? line('pin', h('a', { href: 'https://maps.apple.com/?q=' + encodeURIComponent(ev.location), target: '_blank', rel: 'noopener', text: ev.location })) : null,
         ppl.length ? line('people', ppl.map(c => h('a', { class: 'chip person-chip', href: '#/people/' + c.id, onclick: () => sheet.close() }, LF.avatar(c, 20), LF.People.name(c)))) : null,
-        remind && remind[0] !== '' ? line('bell', remind[1]) : null,
+        leadsOf(ev).length ? line('bell', LF.leadText(leadsOf(ev))) : null,
         line('calendar', cal ? cal.name : 'Personal')),
       ev.notes ? h('div', { class: 'card notes', text: ev.notes }) : null,
       giftBlock(ev, o, () => sheet.close()),
@@ -89,7 +89,7 @@ LF.Events = (function () {
     const add = () => { close(); LF.Gifts.edit(null, { eventId: ev.id, occasion: ev.title, year: D.year(o.date), contactIds: (ev.people || []).slice() }); };
     return h('div', { class: 'block-s' },
       h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add gift', onclick: add })),
-      h('div', { class: 'card' }, gifts.length ? h('div', { class: 'gift-list' }, gifts.map(g => LF.Gifts.row(g, false))) : h('p', { class: 'muted small pad-s', text: 'No gift yet. It shows on Today ' + LF.settings().giftLeadDays + (LF.settings().giftLeadDays === 1 ? ' day' : ' days') + ' before.' })));
+      h('div', { class: 'card' }, gifts.length ? h('div', { class: 'gift-list' }, gifts.map(g => LF.Gifts.row(g, false))) : h('p', { class: 'muted small pad-s', text: 'No gift yet. Gift reminders: ' + LF.leadText(LF.settings().giftLead).toLowerCase() + '.' })));
   }
 
   async function removeAsk(ev, date, sheet) {
@@ -123,7 +123,7 @@ LF.Events = (function () {
       until: LF.input(rec.repeat && rec.repeat.until || '', { type: 'date' }),
       calendar: LF.select(rec.calendar || 'personal', LF.Store.calendars().filter(c => !c.fixed).map(c => [c.id, c.name])),
       location: LF.input(rec.location, { placeholder: 'Location' }),
-      remind: LF.select(rec.remind == null ? '' : String(rec.remind), REMINDS),
+      remind: LF.leadPicker(leadsOf(rec)),
       notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Notes' })
     };
     const people = LF.People.picker(rec.people);
@@ -153,7 +153,7 @@ LF.Events = (function () {
       untilField,
       LF.field('Location', f.location),
       LF.field('People', people),
-      LF.field('Reminder', f.remind, 'Shows on Today ahead of time'),
+      LF.field('Reminders', f.remind, 'Choose any number; the event shows on Today from the earliest'),
       h('label', { class: 'switch-line' }, gift, h('span', null, h('b', { text: 'Gift needed' }), h('span', { class: 'field-hint', text: 'For weddings, new babies and the like: reminds me on Today and Gifts, like a birthday' }))),
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete event', onclick: async () => {
@@ -179,7 +179,8 @@ LF.Events = (function () {
         rec.calendar = f.calendar.value;
         rec.location = f.location.value.trim();
         rec.people = people.lfValue();
-        rec.remind = f.remind.value === '' ? null : +f.remind.value;
+        rec.reminders = f.remind.lfValue();
+        delete rec.remind;
         rec.notes = f.notes.value.trim();
         if (gift.checked) rec.gift = true; else delete rec.gift;
         for (const k of Object.keys(rec)) if (rec[k] === '' || rec[k] == null || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
@@ -190,16 +191,17 @@ LF.Events = (function () {
     });
   }
 
-  // Events whose reminder window includes today: { o, days }.
+  // Events from their earliest reminder until the day: { o, days, due }, where due means one of its reminders is today.
   function reminders(today) {
     const out = [];
-    for (const o of LF.Occ.between(today, D.add(today, 31))) {
-      if (o.kind !== 'event' || o.ev.remind == null) continue;
+    for (const o of LF.Occ.between(today, D.add(today, 61))) {
+      const leads = o.kind === 'event' ? leadsOf(o.ev) : [];
+      if (!leads.length) continue;
       const days = D.diff(today, o.date);
-      if (days <= o.ev.remind && days >= 0) out.push({ o, days });
+      if (days >= 0 && days <= Math.max(...leads)) out.push({ o, days, due: leads.includes(days) });
     }
     return out;
   }
 
-  return { row, open, edit, when, reminders, repeatText };
+  return { row, open, edit, when, reminders, repeatText, leadsOf };
 })();

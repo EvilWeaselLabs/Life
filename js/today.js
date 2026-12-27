@@ -15,7 +15,8 @@ LF.Today = (function () {
     const ahead = LF.Occ.between(D.add(today, 1), D.add(today, 14));
     const birthdays = LF.Occ.between(D.add(today, 1), D.add(today, s.ahead)).filter(o => o.kind === 'birthday' || o.kind === 'date');
     const reminders = LF.Events.reminders(today).filter(r => r.days > 0);
-    const gifts = LF.Gifts.occasions(today, s.giftLeadDays).filter(o => o.state !== 'given' && o.state !== 'bought');
+    const giftLead = s.giftLead || [];
+    const gifts = giftLead.length ? LF.Gifts.occasions(today, Math.max(...giftLead)).filter(o => o.state !== 'given' && o.state !== 'bought') : [];
     const now = D.nowMinutes();
 
     const page = h('div', { class: 'page' });
@@ -43,10 +44,11 @@ LF.Today = (function () {
       page.append(h('section', { class: 'block' },
         h('h3', { text: 'Get ahead' }),
         h('div', { class: 'card' },
-          reminders.map(r => h('button', { class: 'todo-row', style: '--c:' + r.o.colour, onclick: () => LF.Events.open(r.o) },
+          reminders.map(r => h('button', { class: 'todo-row' + (r.due ? ' due' : ''), style: '--c:' + r.o.colour, onclick: () => LF.Events.open(r.o) },
             LF.iconEl('bell', 18, 'todo-icon'),
-            h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: r.o.title }), h('span', { class: 'person-sub', text: D.fmt(r.o.date, 'day') + ' \u00b7 ' + D.rel(r.o.date) })))),
-          gifts.map(o => h(o.ev ? 'button' : 'a', Object.assign({ class: 'todo-row' }, LF.Gifts.occTarget(o)),
+            h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: r.o.title }), h('span', { class: 'person-sub', text: D.fmt(r.o.date, 'day') + ' \u00b7 ' + D.rel(r.o.date) })),
+            r.due ? h('span', { class: 'state state-due', text: LF.leadLabel(r.days) + ' to go' }) : null)),
+          gifts.map(o => h(o.ev ? 'button' : 'a', Object.assign({ class: 'todo-row' + (giftLead.includes(D.diff(today, o.date)) ? ' due' : '') }, LF.Gifts.occTarget(o)),
             LF.iconEl('gift', 18, 'todo-icon'),
             h('span', { class: 'person-text' },
               h('span', { class: 'person-name', text: (o.state === 'none' ? 'Find a gift for ' : 'Choose a gift for ') + (o.ev ? o.name : LF.People.shortName(o.contact)) }),

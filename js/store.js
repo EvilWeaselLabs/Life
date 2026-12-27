@@ -8,7 +8,7 @@ LF.Store = (function () {
     { id: 'birthdays', name: 'Birthdays and dates', colour: '#f78fb3', fixed: true },
     { id: 'holidays', name: 'Holidays and occasions', colour: '#63b3ed', fixed: true }
   ];
-  const SETTINGS = { theme: 'system', accent: 'orange', weekStart: 1, clock: '24', giftLeadDays: 30, christmasGifts: true, currency: '\u00a3', ahead: 60 };
+  const SETTINGS = { theme: 'system', accent: 'orange', weekStart: 1, clock: '24', giftLead: [30, 7, 1], christmasGifts: true, currency: '\u00a3', ahead: 60 };
   const TOMBSTONE_DAYS = 180;
 
   let doc = blank();

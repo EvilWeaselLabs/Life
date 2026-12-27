@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.2';
+LF.VERSION = '1.3';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -240,6 +240,41 @@ LF.confirm = function (message, okLabel, danger) {
       onclose: () => resolve(answered)
     });
   });
+};
+
+// Reminder times, in days before.
+LF.LEADS = [[0, 'On the day'], [1, '1 day'], [2, '2 days'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [21, '3 weeks'], [30, '1 month'], [42, '6 weeks'], [60, '2 months']];
+
+LF.leadLabel = function (d) {
+  const l = LF.LEADS.find(x => x[0] === d);
+  return l ? l[1] : d + ' days';
+};
+
+// '1 month, 1 week and 1 day before', with 'on the day' last.
+LF.leadText = function (list) {
+  const ds = [...new Set(list)].sort((a, b) => b - a);
+  const before = ds.filter(d => d > 0).map(LF.leadLabel);
+  const join = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  if (!ds.length) return 'No reminders';
+  if (!before.length) return 'On the day';
+  return join(before) + ' before' + (ds.includes(0) ? ', and on the day' : '');
+};
+
+// Chips to switch reminder times on and off; onchange gets the list, longest first.
+LF.leadPicker = function (selected, onchange) {
+  let chosen = new Set(selected || []);
+  const box = LF.h('div', { class: 'chips lead-picker' });
+  const value = () => [...chosen].sort((a, b) => b - a);
+  for (const [d, label] of LF.LEADS) {
+    box.append(LF.h('button', { type: 'button', class: 'chip' + (chosen.has(d) ? ' on' : ''), text: label, 'aria-pressed': String(chosen.has(d)), onclick: e => {
+      if (chosen.has(d)) chosen.delete(d); else chosen.add(d);
+      e.currentTarget.classList.toggle('on', chosen.has(d));
+      e.currentTarget.setAttribute('aria-pressed', String(chosen.has(d)));
+      if (onchange) onchange(value());
+    } }));
+  }
+  box.lfValue = value;
+  return box;
 };
 
 // Form field helpers for the editors.
