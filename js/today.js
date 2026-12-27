@@ -46,11 +46,11 @@ LF.Today = (function () {
           reminders.map(r => h('button', { class: 'todo-row', style: '--c:' + r.o.colour, onclick: () => LF.Events.open(r.o) },
             LF.iconEl('bell', 18, 'todo-icon'),
             h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: r.o.title }), h('span', { class: 'person-sub', text: D.fmt(r.o.date, 'day') + ' \u00b7 ' + D.rel(r.o.date) })))),
-          gifts.map(o => h('a', { class: 'todo-row', href: '#/people/' + o.contact.id },
+          gifts.map(o => h(o.ev ? 'button' : 'a', Object.assign({ class: 'todo-row' }, LF.Gifts.occTarget(o)),
             LF.iconEl('gift', 18, 'todo-icon'),
             h('span', { class: 'person-text' },
-              h('span', { class: 'person-name', text: o.state === 'none' ? 'Find a gift for ' + LF.People.shortName(o.contact) : 'Choose a gift for ' + LF.People.shortName(o.contact) }),
-              h('span', { class: 'person-sub', text: o.name + ' \u00b7 ' + D.fmt(o.date, 'dm') + ' \u00b7 ' + D.rel(o.date) })),
+              h('span', { class: 'person-name', text: (o.state === 'none' ? 'Find a gift for ' : 'Choose a gift for ') + (o.ev ? o.name : LF.People.shortName(o.contact)) }),
+              h('span', { class: 'person-sub', text: (o.ev ? D.fmt(o.date, 'day') : o.name + ' \u00b7 ' + D.fmt(o.date, 'dm')) + ' \u00b7 ' + D.rel(o.date) })),
             LF.Gifts.stateChip(o))))));
     }
 

@@ -54,6 +54,7 @@ LF.Events = (function () {
       h('span', { class: 'ev-text' },
         h('span', { class: 'ev-title' }, icon ? LF.iconEl(icon, 15, 'ev-icon') : null, o.title),
         sub ? h('span', { class: 'ev-sub', text: sub }) : null),
+      o.kind === 'event' && o.ev.gift ? LF.iconEl('gift', 14, 'ev-flag') : null,
       o.kind === 'event' && o.ev.repeat && o.ev.repeat.freq ? LF.iconEl('repeat', 14, 'ev-flag') : null);
   }
 
@@ -75,10 +76,20 @@ LF.Events = (function () {
         remind && remind[0] !== '' ? line('bell', remind[1]) : null,
         line('calendar', cal ? cal.name : 'Personal')),
       ev.notes ? h('div', { class: 'card notes', text: ev.notes }) : null,
+      giftBlock(ev, o, () => sheet.close()),
       h('div', { class: 'confirm-row' },
         h('button', { class: 'pill-btn ghost', text: 'Delete', onclick: () => removeAsk(ev, o.date, sheet) }),
         h('button', { class: 'pill-btn', text: 'Edit', onclick: () => { sheet.close(); edit(ev); } })));
     const sheet = LF.sheet.open({ title: '', body, cancel: 'Close' });
+  }
+
+  function giftBlock(ev, o, close) {
+    const gifts = LF.Gifts.forEvent(ev, o.date);
+    if (!ev.gift && !gifts.length) return null;
+    const add = () => { close(); LF.Gifts.edit(null, { eventId: ev.id, occasion: ev.title, year: D.year(o.date), contactId: (ev.people || [])[0] }); };
+    return h('div', { class: 'block-s' },
+      h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add gift', onclick: add })),
+      h('div', { class: 'card' }, gifts.length ? h('div', { class: 'gift-list' }, gifts.map(g => LF.Gifts.row(g, false))) : h('p', { class: 'muted small pad-s', text: 'No gift yet. It shows on Today ' + LF.settings().giftLeadDays + (LF.settings().giftLeadDays === 1 ? ' day' : ' days') + ' before.' })));
   }
 
   async function removeAsk(ev, date, sheet) {
@@ -101,6 +112,7 @@ LF.Events = (function () {
     const t = p.allDay ? '' : p.time || D.pad(hour) + ':00';
     const rec = ev ? JSON.parse(JSON.stringify(ev)) : { start, end: start, startTime: t, endTime: t ? D.pad(Math.min(23, +t.slice(0, 2) + 1)) + t.slice(2) : '', calendar: p.calendar || 'personal', people: p.people || [] };
     const allDay = h('input', { type: 'checkbox', checked: !rec.startTime });
+    const gift = h('input', { type: 'checkbox', checked: !!rec.gift });
     const f = {
       title: LF.input(rec.title, { placeholder: 'Title', autofocus: true, class: 'big-input' }),
       start: LF.input(rec.start, { type: 'date', required: true }),
@@ -142,6 +154,7 @@ LF.Events = (function () {
       LF.field('Location', f.location),
       LF.field('People', people),
       LF.field('Reminder', f.remind, 'Shows on Today ahead of time'),
+      h('label', { class: 'switch-line' }, gift, h('span', null, h('b', { text: 'Gift needed' }), h('span', { class: 'field-hint', text: 'For weddings, new babies and the like: reminds me on Today and Gifts, like a birthday' }))),
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete event', onclick: async () => {
         if (await LF.confirm('Delete ' + (ev.title || 'this event') + (ev.repeat && ev.repeat.freq ? ', every time it repeats' : '') + '?', 'Delete', true)) { LF.Store.remove('events', ev.id); sheet.close(); }
@@ -168,6 +181,7 @@ LF.Events = (function () {
         rec.people = people.lfValue();
         rec.remind = f.remind.value === '' ? null : +f.remind.value;
         rec.notes = f.notes.value.trim();
+        if (gift.checked) rec.gift = true; else delete rec.gift;
         for (const k of Object.keys(rec)) if (rec[k] === '' || rec[k] == null || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
         if (!rec.startTime) rec.startTime = '';
         LF.Store.put('events', rec);

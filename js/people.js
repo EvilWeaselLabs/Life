@@ -101,7 +101,7 @@ LF.People = (function () {
     search.addEventListener('input', () => { query = search.value; fill(); });
     const sortSel = LF.select(sort, [['name', 'Name'], ['birthday', 'Next birthday'], ['recent', 'Recently added']], { class: 'mini-select', 'aria-label': 'Sort', onchange: e => { sort = e.target.value; fill(); } });
     pane.append(
-      h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
+      h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('a', { class: 'icon-btn', href: '#/tags', html: LF.icon('tag'), title: 'Tags', 'aria-label': 'Tags' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
       search, chips, rows);
     fill();
   }
@@ -251,7 +251,7 @@ LF.People = (function () {
       company: LF.input(rec.company, { placeholder: 'Company' }),
       title: LF.input(rec.title, { placeholder: 'Job title' }),
       birthday: dateInput(rec.birthday || ''),
-      tags: LF.input((rec.tags || []).join(', '), { placeholder: 'family, school, climbing', list: 'all-tags' }),
+      tags: tagInput(rec.tags || []),
       howMet: LF.input(rec.howMet, { placeholder: 'Where or how you met' }),
       notes: h('textarea', { rows: 4, text: rec.notes || '', placeholder: 'Anything worth remembering: sizes, likes, kids\u2019 names' }),
       gifts: h('input', { type: 'checkbox', checked: rec.giftReminders !== false })
@@ -270,8 +270,7 @@ LF.People = (function () {
       h('div', { class: 'group' }, f.company, f.title),
       LF.field('Birthday', f.birthday, 'The year is optional'),
       h('div', { class: 'group' }, lists.phones, lists.emails, lists.addresses),
-      LF.field('Tags', f.tags, 'Separate with commas'),
-      h('datalist', { id: 'all-tags' }, tags().map(t => h('option', { value: t }))),
+      LF.field('Tags', f.tags, 'Type to find a tag or make a new one'),
       h('label', { class: 'switch-line' }, f.gifts, h('span', null, h('b', { text: 'Gift reminders' }), h('span', { class: 'field-hint', text: 'Remind me before their birthday' + (LF.settings().christmasGifts ? ' and Christmas' : '') }))),
       h('div', { class: 'group' }, lists.dates, lists.relations, lists.links),
       LF.field('How we met', f.howMet),
@@ -289,7 +288,7 @@ LF.People = (function () {
         for (const k of ['first', 'last', 'nickname', 'company', 'title', 'howMet', 'notes']) rec[k] = f[k].value.trim();
         if (!rec.first && !rec.last && !rec.nickname && !rec.company) { LF.toastError('Add a name first'); return false; }
         rec.birthday = f.birthday.lfValue();
-        rec.tags = f.tags.value.split(',').map(t => t.trim()).filter(Boolean);
+        rec.tags = f.tags.lfValue();
         rec.giftReminders = f.gifts.checked;
         rec.photo = photo;
         for (const k in lists) rec[k] = lists[k].lfRead();
@@ -298,6 +297,43 @@ LF.People = (function () {
         if (isNew) location.hash = '#/people/' + saved.id;
       }
     });
+  }
+
+  // Tags as chips, with a box that suggests existing tags and makes new ones on Return or a comma.
+  function tagInput(initial) {
+    let chosen = [...initial];
+    const box = h('div', { class: 'tag-input' });
+    const chipsEl = h('div', { class: 'chips' });
+    const input = LF.input('', { placeholder: 'Add a tag', 'aria-label': 'Add a tag', autocapitalize: 'off' });
+    const list = h('div', { class: 'picker-results' });
+    const addTag = t => {
+      t = t.trim().replace(/,/g, '');
+      if (t && !chosen.some(x => x.toLowerCase() === t.toLowerCase())) chosen.push(tags().find(x => x.toLowerCase() === t.toLowerCase()) || t);
+      input.value = '';
+      draw();
+      suggest();
+    };
+    const draw = () => chipsEl.replaceChildren(...chosen.map(t => h('span', { class: 'chip person-chip tag-chip' }, LF.iconEl('tag', 14), t,
+      h('button', { type: 'button', class: 'chip-x', html: LF.icon('close', 14), 'aria-label': 'Remove ' + t, onclick: () => { chosen = chosen.filter(x => x !== t); draw(); suggest(); } }))));
+    const suggest = () => {
+      const q = LF.fold(input.value).trim();
+      const open = document.activeElement === input || q;
+      const matches = tags().filter(t => !chosen.includes(t) && (!q || LF.fold(t).includes(q))).slice(0, 8);
+      const items = matches.map(t => h('button', { type: 'button', class: 'picker-item', onpointerdown: e => e.preventDefault(), onclick: () => addTag(t) }, LF.iconEl('tag', 16), t));
+      if (q && !tags().some(t => LF.fold(t) === q) && !chosen.some(t => LF.fold(t) === q)) items.push(h('button', { type: 'button', class: 'picker-item', onpointerdown: e => e.preventDefault(), onclick: () => addTag(input.value) }, LF.iconEl('plus', 16), 'New tag "' + input.value.trim() + '"'));
+      list.replaceChildren(...(open ? items : []));
+    };
+    input.addEventListener('input', () => { if (input.value.includes(',')) addTag(input.value); else suggest(); });
+    input.addEventListener('focus', suggest);
+    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) list.replaceChildren(); }, 150));
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); if (input.value.trim()) addTag(input.value); }
+      else if (e.key === 'Backspace' && !input.value && chosen.length) { chosen.pop(); draw(); suggest(); }
+    });
+    box.append(chipsEl, input, list);
+    draw();
+    box.lfValue = () => { if (input.value.trim()) addTag(input.value); return chosen.slice(); };
+    return box;
   }
 
   // Picks people for an event or a gift: chips of the chosen plus a search box.
@@ -326,5 +362,5 @@ LF.People = (function () {
     return box;
   }
 
-  return { render, edit, name, shortName, tags, picker, birthdayText, haystack, dateInput };
+  return { render, edit, name, shortName, tags, picker, birthdayText, haystack, dateInput, sortKey };
 })();

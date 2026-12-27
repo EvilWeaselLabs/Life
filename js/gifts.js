@@ -30,7 +30,32 @@ LF.Gifts = (function () {
         }
       }
     }
-    return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : LF.People.name(a.contact).localeCompare(LF.People.name(b.contact)));
+    for (const o of LF.Occ.between(from, to)) if (o.kind === 'event' && o.ev.gift) out.push(eventOccasion(o));
+    return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : who(a).localeCompare(who(b)));
+  }
+
+  function who(o) { return o.ev ? o.name : LF.People.name(o.contact); }
+
+  // Gifts for one day of an event; a repeating event matches by year.
+  function forEvent(ev, date) {
+    const repeats = ev.repeat && ev.repeat.freq;
+    return LF.Store.all('gifts').filter(g => g.eventId === ev.id && (!repeats || +g.year === D.year(date)));
+  }
+
+  function eventOccasion(o) {
+    const linked = forEvent(o.ev, o.date);
+    const state = linked.some(g => g.status === 'given') ? 'given' : linked.some(g => g.status === 'bought') ? 'bought' : linked.length ? 'planned' : 'none';
+    const people = (o.ev.people || []).map(id => LF.Store.get('contacts', id)).filter(Boolean);
+    return { ev: o.ev, occ: o, contact: people[0] || null, people, name: o.title, date: o.date, age: null, year: D.year(o.date), linked, ideas: [], state };
+  }
+
+  // Where an occasion row leads: the person's page, or the event.
+  function occTarget(o) {
+    return o.ev ? { onclick: () => LF.Events.open(o.occ) } : { href: '#/people/' + o.contact.id };
+  }
+
+  function occIcon(o, size) {
+    return o.ev ? h('span', { class: 'avatar initials', style: 'width:' + size + 'px;height:' + size + 'px;background:' + o.occ.colour + '33;color:' + o.occ.colour, html: LF.icon('gift', Math.round(size * 0.55)) }) : LF.avatar(o.contact, size);
   }
 
   function occasion(c, name, date, age) {
@@ -74,7 +99,7 @@ LF.Gifts = (function () {
   }
 
   function row(g, showPerson) {
-    const c = LF.Store.get('contacts', g.contactId);
+    const c = g.contactId ? LF.Store.get('contacts', g.contactId) : null;
     const meta = [g.status !== 'idea' || g.year ? [g.occasion, g.year].filter(Boolean).join(' ') : '', LF.money(g.price)].filter(Boolean).join(' \u00b7 ');
     const next = g.status === 'idea' ? 'bought' : g.status === 'bought' ? 'given' : null;
     return h('div', { class: 'gift-row status-' + g.status },
@@ -82,7 +107,7 @@ LF.Gifts = (function () {
       h('button', { class: 'gift-main', onclick: () => edit(g) },
         showPerson && c ? LF.avatar(c, 22) : null,
         h('span', { class: 'gift-text' },
-          h('span', { class: 'gift-title', text: (showPerson && c ? LF.People.shortName(c) + ': ' : '') + (g.title || 'Gift') }),
+          h('span', { class: 'gift-title', text: (showPerson && c ? LF.People.shortName(c) + ': ' : showPerson && g.eventId ? (g.occasion || 'Event') + ': ' : '') + (g.title || 'Gift') }),
           meta ? h('span', { class: 'gift-meta', text: meta }) : null),
         h('span', { class: 'state state-' + (g.status === 'idea' ? 'ideas' : g.status), text: STATUS[g.status] })),
       g.link ? h('a', { class: 'icon-btn small', href: /^https?:/.test(g.link) ? g.link : 'https://' + g.link, target: '_blank', rel: 'noopener', html: LF.icon('link', 16), 'aria-label': 'Open link' }) : null);
@@ -92,7 +117,7 @@ LF.Gifts = (function () {
   function advance(g, status) {
     if (!g.year || !g.occasion) {
       const c = LF.Store.get('contacts', g.contactId);
-      const next = c ? occasions(D.today(), 366).find(o => o.contact.id === c.id) : null;
+      const next = c ? occasions(D.today(), 366).find(o => !o.ev && o.contact.id === c.id) : null;
       g.occasion = g.occasion || (next ? next.name : 'Birthday');
       g.year = g.year || (next ? next.year : new Date().getFullYear());
     }
@@ -106,10 +131,14 @@ LF.Gifts = (function () {
     const isNew = !g;
     const rec = g ? Object.assign({}, g) : Object.assign({ status: 'idea' }, preset || {});
     const people = LF.People.picker(rec.contactId ? [rec.contactId] : [], true);
+    const ev = rec.eventId ? LF.Store.get('events', rec.eventId) : null;
+    const eventBox = rec.eventId ? h('div', { class: 'linked-event' }, LF.iconEl('calendar', 18), h('span', { class: 'grow', text: (ev ? ev.title : rec.occasion || 'Event') + (rec.year ? ' ' + rec.year : '') }),
+      h('button', { type: 'button', class: 'text-btn', text: 'Unlink', onclick: () => { delete rec.eventId; eventBox.remove(); } })) : null;
+    const occasionList = OCCASIONS.includes(rec.occasion) || !rec.occasion ? OCCASIONS : [rec.occasion].concat(OCCASIONS);
     const f = {
       title: LF.input(rec.title, { placeholder: 'What is it?', autofocus: true }),
       status: LF.select(rec.status, Object.entries(STATUS)),
-      occasion: LF.select(rec.occasion || '', [['', 'Any occasion']].concat(OCCASIONS.map(o => [o, o]))),
+      occasion: LF.select(rec.occasion || '', [['', 'Any occasion']].concat(occasionList.map(o => [o, o]))),
       year: LF.input(rec.year || '', { inputmode: 'numeric', placeholder: 'Year', maxlength: 4 }),
       price: LF.input(rec.price == null ? '' : rec.price, { inputmode: 'decimal', placeholder: '0' }),
       link: LF.input(rec.link, { type: 'url', inputmode: 'url', placeholder: 'Shop link' }),
@@ -119,7 +148,8 @@ LF.Gifts = (function () {
     const syncYear = () => { if (f.status.value !== 'idea' && !f.year.value) f.year.value = new Date().getFullYear(); };
     f.status.addEventListener('change', syncYear);
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
-      LF.field('For', people),
+      eventBox ? LF.field('Event', eventBox) : null,
+      LF.field(rec.eventId ? 'For (optional)' : 'For', people),
       LF.field('Gift', f.title),
       h('div', { class: 'group cols' }, LF.field('Status', f.status), LF.field('Price', f.price)),
       h('div', { class: 'group cols' }, LF.field('Occasion', f.occasion), LF.field('Year', f.year)),
@@ -134,7 +164,7 @@ LF.Gifts = (function () {
       done: () => {
         rec.contactId = people.lfValue()[0] || '';
         rec.title = f.title.value.trim();
-        if (!rec.contactId) { LF.toastError('Choose who it is for'); return false; }
+        if (!rec.contactId && !rec.eventId) { LF.toastError('Choose who it is for'); return false; }
         if (!rec.title) { LF.toastError('Say what the gift is'); return false; }
         rec.status = f.status.value;
         rec.occasion = f.occasion.value;
@@ -163,7 +193,7 @@ LF.Gifts = (function () {
     const years = [...new Set(all.map(g => +g.year).filter(Boolean).concat(new Date().getFullYear()))].sort((a, b) => b - a);
 
     const ideaGroups = {};
-    for (const g of ideas) (ideaGroups[g.contactId] = ideaGroups[g.contactId] || []).push(g);
+    for (const g of ideas) { const k = g.contactId || 'ev:' + (g.eventId || ''); (ideaGroups[k] = ideaGroups[k] || []).push(g); }
     const search = h('input', { type: 'search', class: 'search-input', placeholder: 'Search gifts', value: query });
     search.addEventListener('input', LF.debounce(() => { query = search.value; render(main); const s = main.querySelector('.search-input'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 200));
 
@@ -175,15 +205,21 @@ LF.Gifts = (function () {
       search,
       h('section', { class: 'block' },
         h('h3', { text: 'Coming up' }),
-        coming.length ? h('div', { class: 'card' }, coming.map(o => h('a', { class: 'occ-row', href: '#/people/' + o.contact.id },
+        coming.length ? h('div', { class: 'card' }, coming.map(o => h(o.ev ? 'button' : 'a', Object.assign({ class: 'occ-row' }, occTarget(o)),
           h('span', { class: 'occ-date' }, h('b', { text: D.day(o.date) }), h('span', { text: D.MONTHS[D.month(o.date) - 1].slice(0, 3) })),
-          LF.avatar(o.contact, 32),
-          h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: LF.People.name(o.contact) }), h('span', { class: 'person-sub', text: o.name + (o.age != null ? ' (' + o.age + ')' : '') + ' \u00b7 ' + D.rel(o.date) })),
+          occIcon(o, 32),
+          h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: who(o) }), h('span', { class: 'person-sub', text: (o.ev ? (o.people.map(LF.People.shortName).join(', ') || 'Event') : o.name + (o.age != null ? ' (' + o.age + ')' : '')) + ' \u00b7 ' + D.rel(o.date) })),
           stateChip(o))))
-          : h('p', { class: 'muted pad-s', text: 'No birthdays or Christmas in the next four months for people on your gift list. Turn on Gift reminders on someone\u2019s page to see them here.' })),
+          : h('p', { class: 'muted pad-s', text: 'Nothing needs a gift in the next four months. Turn on Gift reminders on someone\u2019s page, or Gift needed on an event, to see it here.' })),
       h('section', { class: 'block' },
         h('h3', { text: 'Ideas and bought' }),
         Object.keys(ideaGroups).length ? h('div', { class: 'idea-groups' }, Object.keys(ideaGroups).map(id => {
+          if (id.startsWith('ev:')) {
+            const first = ideaGroups[id][0];
+            return h('div', { class: 'card idea-group' },
+              h('div', { class: 'idea-person' }, LF.iconEl('calendar', 20), h('b', { text: (first.occasion || 'Event') + (first.year ? ' ' + first.year : '') })),
+              h('div', { class: 'gift-list' }, ideaGroups[id].map(g => row(g, false))));
+          }
           const c = LF.Store.get('contacts', id);
           if (!c) return null;
           return h('div', { class: 'card idea-group' },
@@ -203,5 +239,5 @@ LF.Gifts = (function () {
           : h('p', { class: 'muted pad-s', text: 'Nothing logged for ' + year + '.' }))));
   }
 
-  return { render, section, edit, occasions, stateChip, forContact, row, OCCASIONS };
+  return { render, section, edit, occasions, stateChip, forContact, forEvent, row, occTarget, occIcon, who, OCCASIONS };
 })();

@@ -390,6 +390,26 @@ a.info-line .info-value { color: var(--accent); }
   .back-btn { visibility: visible; margin-left: -8px; }
 }
 
+.tag-icon { width: 40px; height: 40px; border-radius: 50%; background: var(--card2); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.avatar-stack { display: flex; }
+.avatar-stack .avatar { box-shadow: 0 0 0 2px var(--bg); margin-left: -6px; }
+.person-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.row-action { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--card2); }
+.row-action.add { color: var(--accent); }
+.row-action.remove { color: var(--muted); }
+.row-action.remove:hover { color: #ff7a6b; }
+.danger-text { color: #ff7a6b; }
+.gap { height: 8px; }
+.view.tags .big-input { margin-top: 10px; }
+.tag-input { display: flex; flex-direction: column; gap: 6px; }
+.tag-input .chips { margin: 0; }
+.tag-input .chips:empty { display: none; }
+.tag-chip .ic { color: var(--accent); margin-left: 6px; }
+.linked-event { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--card2); border-radius: 10px; }
+.linked-event .ic { color: var(--accent); }
+.block-s { margin-top: 6px; }
+.block-s .block-head { margin-bottom: 8px; }
+
 /* Gifts */
 
 .gift-list { display: flex; flex-direction: column; }

@@ -61,7 +61,7 @@ LF.App = (function () {
 
   function readRoute() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-    route = parts.length && TABS.some(t => t[0] === parts[0]) ? parts : ['today'];
+    route = parts.length && (TABS.some(t => t[0] === parts[0]) || parts[0] === 'tags') ? parts : ['today'];
   }
 
   function queueDraw() {
@@ -74,13 +74,15 @@ LF.App = (function () {
   function draw(navigated) {
     const main = $('main');
     const keep = navigated ? null : { win: window.scrollY, inner: [...main.querySelectorAll('.people-list, .people-detail, .week-scroll')].map(el => el.scrollTop) };
-    document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('on', a.dataset.route === route[0]));
+    const section = route[0] === 'tags' ? 'people' : route[0];
+    document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('on', a.dataset.route === section));
     document.body.dataset.route = route[0];
     const tab = TABS.find(t => t[0] === route[0]);
-    $('top-title').textContent = tab ? tab[1] : 'Life';
+    $('top-title').textContent = route[0] === 'tags' ? 'Tags' : tab ? tab[1] : 'Life';
     try {
       if (route[0] === 'calendar') LF.Calendar.render(main, route.slice(1));
       else if (route[0] === 'people') LF.People.render(main, route[1]);
+      else if (route[0] === 'tags') LF.Tags.render(main, route[1]);
       else if (route[0] === 'gifts') LF.Gifts.render(main);
       else LF.Today.render(main);
     } catch (err) {
@@ -252,7 +254,7 @@ LF.App = (function () {
         row('Look ahead on Today', LF.select(String(s.ahead), [['30', '30 days'], ['60', '60 days'], ['90', '90 days'], ['180', '6 months']], { onchange: e => set('ahead', +e.target.value) })),
         calBox),
       sec('gifts', 'Gifts',
-        row('Remind me', LF.select(String(s.giftLeadDays), [['14', '2 weeks before'], ['21', '3 weeks before'], ['30', '1 month before'], ['45', '6 weeks before'], ['60', '2 months before']], { onchange: e => set('giftLeadDays', +e.target.value) })),
+        row('Remind me', LF.select(String(s.giftLeadDays), [['1', '1 day before'], ['3', '3 days before'], ['7', '1 week before'], ['14', '2 weeks before'], ['21', '3 weeks before'], ['30', '1 month before'], ['45', '6 weeks before'], ['60', '2 months before']], { onchange: e => set('giftLeadDays', +e.target.value) })),
         row('Christmas gifts', h('input', { type: 'checkbox', class: 'switch', checked: s.christmasGifts, onchange: e => set('christmasGifts', e.target.checked) }), 'For everyone with gift reminders on'),
         row('Currency symbol', LF.input(s.currency, { maxlength: 3, class: 'tiny-input', onchange: e => set('currency', e.target.value.trim()) }))),
       sec('sync', 'Life server', syncBox),
