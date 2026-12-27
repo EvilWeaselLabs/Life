@@ -1,0 +1,12 @@
+[Unit]
+Description=Life server
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/Life/server
+ExecStart=/usr/bin/python3 /home/pi/Life/server/life_server.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

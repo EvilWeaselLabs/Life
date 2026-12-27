@@ -1,0 +1,150 @@
+# Life
+
+People, dates and gifts in one place, so you can see the year ahead and the years behind. Plain HTML, CSS and JavaScript with no libraries and no build step, in the same style as Bookcase.
+
+All of the data is one JSON document. Each device keeps its own copy in the browser and the app draws whatever that copy holds. A Life server (on a Raspberry Pi or any computer) can keep a shared copy so a phone and a laptop both read and change the same data.
+
+## What it does
+
+- Today: the date and how much of the year is left, today's plan, a Get ahead list (reminders that are due, and birthdays or Christmas coming up for people you give gifts to with nothing bought yet), birthdays and dates in the next 60 days, the next two weeks, and On this day (events and gifts from the same date in earlier years).
+- Calendar: Month (with the chosen day's plan beside it, or below on a phone), Week (three days on a phone), Agenda (a running list, with Show earlier and Show more) and Year (twelve small months for planning ahead; any year can be shown). Double-click a day in Month, or click an empty time in Week, to add an event there.
+- Events: title, all day or times, several days, repeat (every day, every weekday, every week, every 2 weeks, every month, every year, with an optional end date), calendar, location, people, a reminder that shows on Today ahead of time, and notes. A repeating event can lose a single day or all of them.
+- Calendars: Personal, plus any you add, each with its own colour. Birthdays and dates, and Holidays and occasions, are worked out by the app. Holidays and occasions has the UK bank holidays for England and Wales, plus Valentine's Day, Shrove Tuesday (Pancake Day, Carnival), Mothering Sunday, Easter Sunday, Father's Day, Halloween, Bonfire Night, Remembrance Sunday, Christmas Eve and Day, and New Year's Eve. Any calendar can be hidden from the sidebar.
+- People: name, nickname, photo, birthday (the year is optional), phones, emails, addresses, links, company and job title, tags, other yearly dates such as an anniversary, family and friends (linked to other people in Life or just a name), how you met and notes. Call, Message and Email buttons, the next birthday and age, gifts, events with them coming up and the last few in the past. Search, filter by tag, favourites or gift list, and sort by name, next birthday or recently added.
+- Gifts: ideas, bought and given, each with the person, occasion, year, price, link and notes. Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box and their gift history by year.
+- Search (`/` or Cmd K): people, events (with the next or last date), gifts and notes.
+- Import contacts from a .vcf file exported from iPhone, Mac or Google Contacts. People already in Life with the same name only have their empty details filled in.
+- Light and dark themes, following the system by default.
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| / or Cmd K | Search |
+| N | New event |
+| P | New person |
+| G | New gift |
+| 1 to 4 | Today, Calendar, People, Gifts |
+| Left, Right | Previous and next in the calendar |
+| T | Back to today in the calendar |
+| Esc | Close the open sheet or menu |
+
+## Where things are stored
+
+The data lives in the browser's own storage (IndexedDB) on each device. Each device, browser and web address has its own copy. Settings has:
+
+- Export a backup: downloads `life-<date>.json`.
+- Restore or merge a backup: Merge keeps the newest version of each person, event and gift from both copies; Replace throws away what is on the device first.
+- Data file (Chrome and Edge on a laptop): choose a JSON file and the app saves a copy to it after every change.
+- Life server: see below.
+
+The app asks the browser to keep its storage. On iPhone, storage for an app added to the Home Screen is not cleared automatically the way ordinary Safari website data can be. Even so, a Life server or regular exports are the way to keep the data safe.
+
+## Life server
+
+`server/life_server.py` keeps one shared copy of the data. It needs Python 3 and nothing else, so it runs on a Raspberry Pi as it is. It answers only programs on its own computer; Tailscale passes on requests from your own devices over HTTPS, so nothing is opened on the router.
+
+How syncing works: each device fetches the server's copy, merges it with its own record by record (the newest edit of each person, event or gift wins, and deletions are passed on), and sends the result back only if it has something newer. The server refuses a save that was based on an older copy, and the device merges again and retries, so two devices editing at once do not overwrite each other's changes. A device that cannot reach the server keeps working and catches up later. Devices sync when the app opens, when it comes back to the front, a moment after each change, and every minute while it is open.
+
+Before a change the server copies the data file into `backups/` at most once an hour and keeps 90 days of copies.
+
+### Setting up on a Raspberry Pi
+
+1. Copy this repository to the Pi, for example to `/home/pi/Life`.
+2. `cp server/config.example.json server/config.json` and fill it in:
+
+| Name | Meaning |
+| --- | --- |
+| `port` | A free port on the Pi |
+| `data` | The folder for `life.json` and `backups/`; keep it outside the repository |
+| `serve_app` | `true` to serve the Life app itself from the Pi as well |
+| `apps` | Other web addresses whose pages may use the server, such as a GitHub Pages copy of the app, with no path or slash at the end |
+| `hosts` | The Pi's full Tailscale name, such as `your-pi.your-network.ts.net` |
+
+3. Run it: `python3 server/life_server.py`. To start it with the Pi, copy `server/life.service` to `/etc/systemd/system/`, change the user and paths if needed, then `sudo systemctl enable --now life`.
+4. Share the port with your own Tailscale devices (once; Tailscale remembers it): `tailscale serve --bg 8820`. HTTPS certificates must be on in the Tailscale DNS settings. Never use `tailscale funnel`: that would open the server to the whole internet.
+
+`server/config.json` is ignored by git, as is any `life*.json`. Never put the server's address or any personal data in the code, docs or commit messages.
+
+### Using it
+
+- With `serve_app` on, open `https://your-pi.your-network.ts.net` on each device. The app finds the server by itself. On iPhone, tap Share, then Add to Home Screen.
+- With the app hosted somewhere else, open Settings, Life server, and type the Pi's address once on each device.
+
+The dot beside the menu shows the state: green synced, amber syncing, grey not reachable (changes are kept), red a problem (tap it for details).
+
+| Request | Answer |
+| --- | --- |
+| `GET /data` | `{"rev": 3, "data": {...}}`; `data` is `null` before the first save |
+| `PUT /data` with `{"rev": 3, "data": {...}}` | `{"rev": 4}`, or 409 with the current copy when `rev` is not the current one |
+
+## Data format
+
+One JSON document, made to be easy to read by people and by tools (a local AI model could be given it whole):
+
+```json
+{
+  "format": "life",
+  "version": 1,
+  "contacts": [{
+    "id": "abc", "first": "Ada", "last": "Marsh", "nickname": "Ads", "photo": "data:image/jpeg;base64,...",
+    "birthday": "1992-01-05", "phones": [{ "label": "Mobile", "value": "07700 900123" }],
+    "emails": [], "addresses": [], "links": [], "company": "", "title": "",
+    "tags": ["family"], "dates": [{ "label": "Anniversary", "date": "2020-02-05" }],
+    "relations": [{ "label": "Partner", "contactId": "def" }, { "label": "Child", "name": "Sam" }],
+    "howMet": "", "notes": "", "favourite": true, "giftReminders": true,
+    "created": 1798000000000, "updated": 1798000000000
+  }],
+  "events": [{
+    "id": "ghi", "title": "Climbing", "start": "2027-01-05", "end": "2027-01-05", "startTime": "18:30", "endTime": "20:30",
+    "calendar": "personal", "location": "", "people": ["abc"], "remind": 1, "notes": "",
+    "repeat": { "freq": "weekly", "interval": 1, "until": "2027-06-30" }, "skip": ["2027-02-09"]
+  }],
+  "gifts": [{
+    "id": "jkl", "contactId": "abc", "title": "Walking poles", "status": "idea", "occasion": "Birthday",
+    "year": 2027, "price": 45, "link": "", "date": "", "notes": ""
+  }],
+  "calendars": [{ "id": "personal", "name": "Personal", "colour": "#f5b453", "hidden": false }],
+  "settings": { "theme": "system", "weekStart": 1, "clock": "24", "giftLeadDays": 30, "christmasGifts": true, "currency": "\u00a3", "ahead": 60 }
+}
+```
+
+- Dates are `YYYY-MM-DD` and times `HH:MM`, in local time. A birthday or yearly date without a year is `--MM-DD`. An all-day event has an empty `startTime`.
+- `repeat.freq` is `daily`, `weekdays`, `weekly`, `monthly` or `yearly`. `skip` lists days removed from a repeating event.
+- Gift `status` is `idea`, `bought` or `given`. An idea with no `year` is for any occasion.
+- `remind` is how many days before an event it shows on Today.
+- `updated` is a millisecond timestamp used for merging. A deleted record stays as `{"id", "deleted": true, "updated"}` for 180 days so other devices learn of the deletion.
+- Records made by the example data have `"sample": true`; Settings can remove them.
+
+## Running it
+
+- Locally: `python3 -m http.server 8793 -d Life` and open http://localhost:8793. Over plain HTTP the offline cache is off, so changes to the files show on the next reload.
+- From a Life server with `serve_app` on (above).
+- On any static HTTPS host, such as GitHub Pages. The folder holds only the app code, never any data.
+
+Over HTTPS the app works offline once it has been opened. When the hosted copy changes, the next launch with a connection downloads the new version in the background and the launch after that uses it. With each change, bump `LF.VERSION` in `js/util.js` and `CACHE` in `sw.js`; devices only download a new version when `sw.js` changes.
+
+## Files
+
+| Path | Contents |
+| --- | --- |
+| `index.html` | Page structure |
+| `css/app.css` | Layout, themes and every view |
+| `js/util.js` | DOM builder, icons, toasts, menus, sheets and form pieces |
+| `js/dates.js` | Date maths, bank holidays and occasions, and the expansion of events and birthdays into days |
+| `js/store.js` | The data document, IndexedDB storage and merging |
+| `js/sync.js` | Syncing with a Life server, and the data file |
+| `js/today.js` | The Today view |
+| `js/calendar.js` | Month, week, agenda and year views |
+| `js/events.js` | Event editor, detail sheet and rows |
+| `js/people.js` | People list, a person's page and the editor |
+| `js/gifts.js` | Gifts page, a person's gifts and the editor |
+| `js/search.js` | Search |
+| `js/vcard.js` | Reading .vcf contact files |
+| `js/sample.js` | Made-up example data |
+| `js/app.js` | Start-up, navigation, sidebar and settings |
+| `sw.js` | Offline cache for the app files |
+| `server/life_server.py` | The Life server |
+| `server/config.example.json` | Server settings to copy |
+| `server/life.service` | A systemd service for the Pi |
+| `tools/make_icons.py` | Regenerates the PNG icons in `icons/` |

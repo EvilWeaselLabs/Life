@@ -1,0 +1,7 @@
+{
+  "port": 8820,
+  "data": "~/LifeData",
+  "serve_app": true,
+  "apps": ["https://your-app.example.com"],
+  "hosts": ["your-pi.your-network.ts.net"]
+}

@@ -1,0 +1,268 @@
+'use strict';
+window.LF = window.LF || {};
+
+LF.VERSION = '1.0';
+
+// Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
+LF.h = function (tag, props, ...kids) {
+  const el = document.createElement(tag);
+  if (props) {
+    for (const k in props) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'html') el.innerHTML = v;
+      else if (k === 'style') el.style.cssText = v;
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c);
+  return el;
+};
+
+LF.ICONS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  people: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .8 3.2 2.5 3.5 5.2"/>',
+  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.5h14V12M12 8v12.5"/><path d="M12 8C10.5 4 6.5 4 7 6.5S12 8 12 8zM12 8c1.5-4 5.5-4 5-1.5S12 8 12 8z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+  phone: '<path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  cake: '<path d="M4 20.5h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 15.5c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0M12 11.5V8M12 5.5c-.8-.8-.8-1.7 0-2.5.8.8.8 1.7 0 2.5z"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+  star: '<path d="M12 3.5l2.6 5.5 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.7l6-.7z"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  repeat: '<path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/>',
+  sync: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M20 3.5v4h-4"/>',
+  note: '<path d="M6 3.5h8.5l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 14.5h6M9 18h4"/>',
+  tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.3"/>'
+};
+
+LF.icon = function (name, size) {
+  const s = size || 22;
+  return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (LF.ICONS[name] || '') + '</svg>';
+};
+
+LF.iconEl = function (name, size, cls) {
+  return LF.h('span', { class: 'ic' + (cls ? ' ' + cls : ''), html: LF.icon(name, size) });
+};
+
+LF.toast = (function () {
+  let timer = 0;
+  return function (msg, ms, isError) {
+    const el = document.getElementById('toast');
+    el.classList.toggle('error', !!isError);
+    el.textContent = msg;
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('show'));
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      el.classList.remove('show');
+      setTimeout(() => { el.hidden = true; }, 250);
+    }, ms || 2600);
+  };
+})();
+
+LF.toastError = function (msg, ms) { LF.toast(msg, ms || 5000, true); };
+
+LF.uid = function () {
+  const r = crypto.getRandomValues(new Uint8Array(8));
+  return Date.now().toString(36) + Array.from(r, b => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+};
+
+LF.esc = function (s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+};
+
+LF.fold = function (s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+};
+
+LF.debounce = function (fn, ms) {
+  let t = 0;
+  return function (...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), ms); };
+};
+
+LF.money = function (n) {
+  if (n == null || n === '' || isNaN(n)) return '';
+  const v = Number(n);
+  return (LF.settings().currency || '\u00a3') + (Number.isInteger(v) ? v : v.toFixed(2));
+};
+
+LF.PALETTE = ['#ff7a6b', '#f5b453', '#9bd46b', '#4fd1c5', '#63b3ed', '#a78bfa', '#f78fb3', '#a0aec0'];
+
+LF.colourFor = function (str) {
+  return LF.PALETTE[parseInt(LF.hashStr(str || '').slice(0, 6), 16) % LF.PALETTE.length];
+};
+
+// FNV-1a 32-bit, as hex.
+LF.hashStr = function (str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+};
+
+// A small square JPEG of an image, as a data URL.
+LF.shrinkPhoto = async function (blob, size) {
+  const bmp = await createImageBitmap(blob);
+  const s = size || 240;
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = s;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, s, s);
+  return c.toDataURL('image/jpeg', 0.82);
+};
+
+LF.download = function (name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
+  const a = LF.h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+};
+
+// Popup menu anchored to a button or opened at a point; one open at a time.
+LF.menu = (function () {
+  let el = null;
+
+  function close() {
+    if (el) { el.remove(); el = null; }
+  }
+
+  function open(content, at) {
+    const anchor = at instanceof Element ? at : null;
+    if (el && anchor && el.lfAnchor === anchor) { close(); return null; }
+    close();
+    el = LF.h('div', { class: 'popover', role: 'menu' }, content);
+    el.lfAnchor = anchor;
+    document.body.append(el);
+    const w = el.offsetWidth, ht = el.offsetHeight, m = 10;
+    let x, y;
+    if (anchor) {
+      const r = anchor.getBoundingClientRect();
+      x = r.right - w;
+      y = r.bottom + 6;
+      if (x < m) x = r.left;
+      if (y + ht > window.innerHeight - m) y = r.top - ht - 6;
+    } else {
+      x = at.x;
+      y = at.y + 12;
+      if (y + ht > window.innerHeight - m) y = at.y - ht - 12;
+    }
+    el.style.left = Math.max(m, Math.min(window.innerWidth - w - m, x)) + 'px';
+    el.style.top = Math.max(m, Math.min(window.innerHeight - ht - m, y)) + 'px';
+    return el;
+  }
+
+  document.addEventListener('pointerdown', e => {
+    if (el && !el.contains(e.target) && !(el.lfAnchor && el.lfAnchor.contains(e.target))) close();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && el) { close(); e.stopPropagation(); }
+  }, true);
+  window.addEventListener('resize', close);
+
+  return { open, close, isOpen: () => !!el };
+})();
+
+LF.menuItem = function (label, fn, cls) {
+  return LF.h('button', { class: cls || '', text: label, onclick: () => { LF.menu.close(); fn(); } });
+};
+
+// A modal sheet: bottom sheet on a phone, centred dialog on a laptop.
+LF.sheet = (function () {
+  const stack = [];
+
+  function open(opts) {
+    const close = () => {
+      const i = stack.indexOf(api);
+      if (i < 0) return;
+      stack.splice(i, 1);
+      wrap.classList.remove('show');
+      setTimeout(() => wrap.remove(), 200);
+      if (opts.onclose) opts.onclose();
+    };
+    const head = LF.h('div', { class: 'sheet-head' },
+      LF.h('button', { class: 'text-btn', text: opts.cancel || 'Cancel', onclick: close }),
+      LF.h('div', { class: 'sheet-title', text: opts.title || '' }),
+      opts.done ? LF.h('button', { class: 'text-btn strong', text: opts.doneLabel || 'Done', onclick: async () => { if (await opts.done() !== false) close(); } }) : LF.h('span', { class: 'sheet-spacer' }));
+    const body = LF.h('div', { class: 'sheet-body' }, opts.body);
+    const box = LF.h('div', { class: 'sheet' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || '' }, head, body);
+    const wrap = LF.h('div', { class: 'sheet-wrap' }, box);
+    wrap.addEventListener('pointerdown', e => { if (e.target === wrap) wrap.lfDown = true; });
+    wrap.addEventListener('click', e => { if (e.target === wrap && wrap.lfDown) close(); wrap.lfDown = false; });
+    document.body.append(wrap);
+    void wrap.offsetWidth;
+    wrap.classList.add('show');
+    const api = { close, body, box };
+    stack.push(api);
+    const first = body.querySelector('[autofocus]');
+    if (first && matchMedia('(pointer: fine)').matches) setTimeout(() => first.focus(), 60);
+    return api;
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && stack.length && !LF.menu.isOpen()) { stack[stack.length - 1].close(); e.stopPropagation(); }
+  });
+
+  return { open, isOpen: () => stack.length > 0 };
+})();
+
+LF.confirm = function (message, okLabel, danger) {
+  return new Promise(resolve => {
+    let answered = false;
+    const s = LF.sheet.open({
+      title: '',
+      body: LF.h('div', { class: 'confirm' },
+        LF.h('p', { text: message }),
+        LF.h('div', { class: 'confirm-row' },
+          LF.h('button', { class: 'pill-btn ghost', text: 'Cancel', onclick: () => s.close() }),
+          LF.h('button', { class: 'pill-btn' + (danger ? ' danger' : ''), text: okLabel || 'OK', onclick: () => { answered = true; s.close(); } }))),
+      onclose: () => resolve(answered)
+    });
+  });
+};
+
+// Form field helpers for the editors.
+LF.field = function (label, input, hint) {
+  return LF.h('label', { class: 'field' }, LF.h('span', { class: 'field-label', text: label }), input, hint ? LF.h('span', { class: 'field-hint', text: hint }) : null);
+};
+
+LF.input = function (value, props) {
+  return LF.h('input', Object.assign({ type: 'text', value: value == null ? '' : value, autocomplete: 'off' }, props || {}));
+};
+
+LF.select = function (value, options, props) {
+  const el = LF.h('select', props || {}, options.map(o => LF.h('option', { value: o[0], text: o[1] })));
+  el.value = value == null ? '' : value;
+  return el;
+};
+
+LF.avatar = function (c, size) {
+  const s = size || 40;
+  const name = LF.People ? LF.People.name(c) : (c.first || '');
+  const style = 'width:' + s + 'px;height:' + s + 'px;font-size:' + Math.round(s * 0.4) + 'px;';
+  if (c.photo) return LF.h('span', { class: 'avatar', style: style + 'background-image:url("' + c.photo + '")' });
+  const parts = name.trim().split(/\s+/);
+  const initials = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  return LF.h('span', { class: 'avatar initials', style: style + 'background:' + LF.colourFor(c.id) + '33;color:' + LF.colourFor(c.id), text: initials });
+};

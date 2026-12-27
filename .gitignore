@@ -1,0 +1,8 @@
+.DS_Store
+server/config.json
+server/*.log
+life*.json
+!manifest.webmanifest
+LifeData/
+.claude/
+__pycache__/
