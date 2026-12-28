@@ -50,7 +50,9 @@ LF.People = (function () {
     } else if (sort === 'recent') {
       list.sort((a, b) => (b.created || 0) - (a.created || 0));
     } else {
-      list.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+      // Names that do not start with a letter go last, under #.
+      const late = c => /^[a-z]/.test(sortKey(c)) ? 0 : 1;
+      list.sort((a, b) => late(a) - late(b) || sortKey(a).localeCompare(sortKey(b)));
     }
     return list;
   }
@@ -125,7 +127,7 @@ LF.People = (function () {
     };
     // Scrolls to the first group at or after the letter.
     const jumpTo = L => {
-      const groups = [...rows.querySelectorAll('.row-letter')];
+      const groups = [...rows.querySelectorAll('.row-letter')].sort((a, b) => ORDER.indexOf(a.dataset.letter) - ORDER.indexOf(b.dataset.letter));
       const target = groups.find(g => ORDER.indexOf(g.dataset.letter) >= ORDER.indexOf(L)) || groups[groups.length - 1];
       if (!target) return;
       const by = target.getBoundingClientRect().top - viewTop();
@@ -165,7 +167,7 @@ LF.People = (function () {
     // Scrolling over the strip steps through the letters that have people.
     strip.addEventListener('wheel', e => {
       e.preventDefault();
-      const have = [...rows.querySelectorAll('.row-letter')].map(g => g.dataset.letter);
+      const have = [...rows.querySelectorAll('.row-letter')].map(g => g.dataset.letter).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
       if (!have.length) return;
       strip.classList.add('sliding');
       clearTimeout(quiet);
