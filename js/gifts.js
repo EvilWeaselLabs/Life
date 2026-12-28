@@ -81,14 +81,17 @@ LF.Gifts = (function () {
     const gifts = forContact(c.id);
     const open = gifts.filter(g => g.status !== 'given').sort((a, b) => (a.status === 'bought' ? 0 : 1) - (b.status === 'bought' ? 0 : 1) || (b.created || 0) - (a.created || 0));
     const given = gifts.filter(g => g.status === 'given').sort((a, b) => (b.year || 0) - (a.year || 0) || (b.date || '').localeCompare(a.date || ''));
-    const quick = LF.input('', { placeholder: 'Quick idea, then Return', 'aria-label': 'New gift idea' });
-    quick.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && quick.value.trim()) {
-        e.preventDefault();
-        LF.Store.put('gifts', { contactIds: [c.id], title: quick.value.trim(), status: 'idea' });
-        LF.toast('Idea saved');
-      }
-    });
+    const quick = LF.input('', { placeholder: 'Quick idea', 'aria-label': 'New gift idea' });
+    // Saves on Return or on leaving the box; the value is cleared first so it saves once.
+    const saveQuick = () => {
+      const title = quick.value.trim();
+      if (!title) return;
+      quick.value = '';
+      LF.Store.put('gifts', { contactIds: [c.id], title, status: 'idea' });
+      LF.toast('Idea saved');
+    };
+    quick.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveQuick(); } });
+    quick.addEventListener('blur', saveQuick);
     const byYear = {};
     for (const g of given) (byYear[g.year || 'Undated'] = byYear[g.year || 'Undated'] || []).push(g);
     return h('section', { class: 'block' },
