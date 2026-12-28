@@ -1,6 +1,6 @@
 'use strict';
 
-// Jobs: things to do by a date, or undated todos in lists, that stay until done or dropped, with a history of finished ones.
+// Jobs: things to do by a date or none, grouped in lists if wanted, that stay until done or dropped, with a history of finished ones.
 LF.Jobs = (function () {
   const h = LF.h, D = LF.D;
   let showHistory = false;
@@ -29,7 +29,7 @@ LF.Jobs = (function () {
     return saved.concat(rest);
   }
 
-  // Place of an undated job within its list or Todo.
+  // Place of a job within its list, or among the undated jobs in no list.
   const rank = j => j.order != null ? j.order : j.created || 0;
   const byRank = (a, b) => rank(a) - rank(b);
 
@@ -63,16 +63,16 @@ LF.Jobs = (function () {
   }
 
   function whenText(j, today) {
-    if (!j.date) return j.list || 'Todo';
+    if (!j.date) return j.list || 'No date';
     if (j.date < today) return 'Since ' + D.fmt(j.date) + ' (' + D.rel(j.date).toLowerCase() + ')';
     return D.fmt(j.date, 'day') + ' \u00b7 ' + D.rel(j.date);
   }
 
-  // One open job: a tick to finish it, and the rest opens it; bare leaves out the date or list.
+  // One open job: a tick to finish it, and the rest opens it; bare leaves out the list.
   function row(j, today, bare) {
     const ppl = peopleOf(j);
     const late = j.date && j.date < today;
-    const sub = [bare ? '' : whenText(j, today) + (j.date && j.list ? ' \u00b7 ' + j.list : ''), ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
+    const sub = [j.date ? whenText(j, today) + (j.list && !bare ? ' \u00b7 ' + j.list : '') : bare ? '' : whenText(j, today), ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
     return h('div', { class: 'job-row' + (late ? ' late' : '') },
       h('button', { class: 'job-tick', 'aria-label': 'Done: ' + j.title, title: 'Done', onclick: () => finish(j, 'done') }, LF.iconEl('check', 16)),
       h('button', { class: 'job-text', onclick: () => edit(j) },
@@ -106,7 +106,7 @@ LF.Jobs = (function () {
     const past = history();
     const section = (title, items) => items.length ? h('section', { class: 'block' }, h('h3', { text: title }), h('div', { class: 'card' }, items.map(j => row(j, today)))) : null;
     const folder = name => {
-      const items = list.filter(j => !j.date && j.list === name).sort(byRank);
+      const items = list.filter(j => j.list === name).sort(byRank);
       if (!items.length) return null;
       const shown = openLists.has(name);
       return h('div', { class: 'job-list' + (shown ? ' open' : '') },
@@ -121,15 +121,15 @@ LF.Jobs = (function () {
     main.replaceChildren(h('div', { class: 'page' },
       h('div', { class: 'page-top' },
         h('div', { class: 'list-head' }, h('h1', { text: 'Jobs' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a job', 'aria-label': 'Add a job', onclick: () => edit(null) }))),
-      list.length ? null : h('p', { class: 'muted pad-s', text: 'Nothing to do. Add a job with +; it shows on its day in the calendar and stays on today until you tick it off. A job without a date goes under Todo.' }),
+      list.length ? null : h('p', { class: 'muted pad-s', text: 'Nothing to do. Add a job with +; it shows on its day in the calendar and stays on today until you tick it off. A job without a date, or with a list, goes under Lists.' }),
       LF.draftBlock('jobs', r => r.title, id => edit(id ? LF.Store.get('jobs', id) : null)),
       section('Overdue', late), section('Today', now), section('Coming up', later),
       h('section', { class: 'block' },
-        h('div', { class: 'block-head' }, h('h3', { text: 'Todo' }),
+        h('div', { class: 'block-head' }, h('h3', { text: 'Lists' }),
           h('span', { class: 'block-tools' },
             h('button', { class: 'text-btn', text: 'New list', onclick: newList }),
-            h('button', { class: 'icon-btn small', html: LF.icon('plus', 18), title: 'Add a todo', 'aria-label': 'Add a todo', onclick: () => edit(null, { date: '' }) }))),
-        todo.length || folders.length ? null : h('p', { class: 'muted pad-s', text: 'Jobs without a date, for ideas to act on some day. Give one a date to schedule it.' }),
+            h('button', { class: 'icon-btn small', html: LF.icon('plus', 18), title: 'Add a job without a date', 'aria-label': 'Add a job without a date', onclick: () => edit(null, { date: '' }) }))),
+        todo.length || folders.length ? null : h('p', { class: 'muted pad-s', text: 'Jobs without a date, for ideas to act on some day, and lists to group jobs in. Give one a date to schedule it too.' }),
         todo.length ? LF.sortable(h('div', { class: 'card' }, todo.map(j => row(j, today, true))), { item: '.job-row', drop: (a, b) => moveJob(todo, a, b) }) : null,
         folders.length ? LF.sortable(h('div', { class: 'card job-lists' }, folders), { item: '.job-list', handle: '.job-list-head', drop: moveList }) : null),
       past.length ? h('section', { class: 'block' },
@@ -168,7 +168,7 @@ LF.Jobs = (function () {
     };
     const hint = h('span', { class: 'field-hint' });
     const noDate = h('button', { type: 'button', class: 'text-btn', text: 'No date', onclick: () => { f.date.value = ''; showHint(); } });
-    const showHint = () => { hint.textContent = f.date.value ? 'Shows on this day, then on today until it is ticked off' : 'No date: it waits under Todo'; noDate.hidden = !f.date.value; };
+    const showHint = () => { hint.textContent = f.date.value ? 'Shows on this day, then on today until it is ticked off' : 'No date: it waits under Lists'; noDate.hidden = !f.date.value; };
     f.date.addEventListener('input', showHint);
     f.date.addEventListener('change', showHint);
     showHint();
@@ -181,7 +181,7 @@ LF.Jobs = (function () {
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
       LF.field('Job', f.title),
       dateField,
-      LF.field('List', h('div', {}, f.list, listChips), 'Groups jobs without a date under Todo'),
+      LF.field('List', h('div', {}, f.list, listChips), 'Shows the job in this list under Lists, with or without a date'),
       LF.field('With', f.people),
       LF.field('Notes', f.notes),
       isNew ? null : h('div', { class: 'job-finish' },
@@ -207,7 +207,7 @@ LF.Jobs = (function () {
     const s = LF.sheet.open({ title: 'New list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() }, LF.field('Name', name, 'Add its first job next; the list stays while it has jobs')), doneLabel: 'Next', done: go });
   }
 
-  // Renames a list on all its jobs; an empty name moves them to Todo.
+  // Renames a list on all its jobs; an empty name takes them out of it.
   function renameList(old) {
     const name = LF.input(old, { autofocus: true, autocapitalize: 'sentences' });
     const go = () => {
@@ -223,10 +223,10 @@ LF.Jobs = (function () {
       if (n) openLists.add(n);
       const order = LF.settings().jobListOrder || [];
       if (order.includes(old)) LF.Store.setSetting('jobListOrder', n && !order.includes(n) ? order.map(x => x === old ? n : x) : order.filter(x => x !== old));
-      LF.toast(n ? 'Renamed to ' + n : 'Moved to Todo');
+      LF.toast(n ? 'Renamed to ' + n : 'List removed');
     };
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); s.close(); } });
-    const s = LF.sheet.open({ title: 'Rename list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() }, LF.field('Name', name, 'Leave empty to move its jobs to Todo')), doneLabel: 'Save', done: go });
+    const s = LF.sheet.open({ title: 'Rename list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() }, LF.field('Name', name, 'Leave empty to take its jobs out of the list')), doneLabel: 'Save', done: go });
   }
 
   // A person's open jobs, for their page.
