@@ -646,3 +646,8 @@ a.info-line .info-value { color: var(--accent); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.error { background: #e5534b; color: #fff; }
 @media (max-width: 899px) { #toast { bottom: calc(var(--tab-h) + 12px); } }
+
+/* Drafts kept when an editor was closed without saving. */
+.draft-icon { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+.drafts.in-list { margin: 4px 12px 10px; }
+.drafts.cal-drafts { margin: 0 16px 10px; flex: none; }

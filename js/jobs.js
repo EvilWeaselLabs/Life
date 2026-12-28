@@ -77,6 +77,7 @@ LF.Jobs = (function () {
       h('div', { class: 'page-top' },
         h('div', { class: 'list-head' }, h('h1', { text: 'Jobs' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a job', 'aria-label': 'Add a job', onclick: () => edit(null) }))),
       list.length ? null : h('p', { class: 'muted pad-s', text: 'Nothing to do. Add a job with +; it shows on its day in the calendar and stays on today until you tick it off.' }),
+      LF.draftBlock('jobs', r => r.title, id => edit(id ? LF.Store.get('jobs', id) : null)),
       section('Overdue', late), section('Today', now), section('Coming up', later),
       past.length ? h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'History' }),

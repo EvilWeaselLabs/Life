@@ -19,7 +19,7 @@ LF.Calendar = (function () {
     main.className = 'view calendar cal-' + view;
     const body = h('div', { class: 'cal-body' + (slide ? (slide > 0 ? ' slide-l' : ' slide-r') : '') });
     slide = 0;
-    main.replaceChildren(toolbar(), body);
+    main.replaceChildren(toolbar(), LF.draftBlock('events', r => r.title, id => LF.Events.edit(id ? LF.Store.get('events', id) : null), 'cal-drafts') || '', body);
     ({ month, week, agenda, year, birthdays })[view](body);
     if (view !== 'agenda') LF.swipe(body, dir => { slide = dir; go(null, step(dir)); });
   }

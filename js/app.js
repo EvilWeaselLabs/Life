@@ -26,6 +26,7 @@ LF.App = (function () {
       LF.File.soon();
     });
     LF.Sync.on(drawSync);
+    window.addEventListener('lf-drafts', queueDraw);
     window.addEventListener('hashchange', () => { moved = true; readRoute(); draw(true); });
     window.addEventListener('resize', LF.debounce(() => { if (route[0] === 'calendar') draw(); }, 200));
     document.addEventListener('keydown', keys);

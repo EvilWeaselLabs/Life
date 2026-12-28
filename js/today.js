@@ -34,6 +34,8 @@ LF.Today = (function () {
       return;
     }
 
+    const drafts = LF.draftBlock('events', r => r.title, id => LF.Events.edit(id ? LF.Store.get('events', id) : null));
+    if (drafts) page.append(drafts);
     page.append(h('section', { class: 'block' },
       h('div', { class: 'block-head' }, h('h3', { text: 'Today' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => LF.Events.edit(null, { date: today }) })),
       todays.length ? h('div', { class: 'card mini-list' }, todays.map(o => {

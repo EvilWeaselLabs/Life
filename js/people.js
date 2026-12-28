@@ -98,6 +98,8 @@ LF.People = (function () {
       const meFirst = sort === 'name' && !tag && !query.trim();
       const me = meFirst ? list.find(c => c.me) : null;
       if (meFirst) {
+        const drafts = LF.draftBlock('contacts', name, id => edit(id ? LF.Store.get('contacts', id) : null), 'in-list');
+        if (drafts) rows.append(drafts);
         rows.append(h('div', { class: 'row-head', text: 'Me' }));
         rows.append(me ? personRow(me, selected, today)
           : h('button', { class: 'person-row me-add', onclick: () => edit(null, { me: true, giftReminders: false }) },

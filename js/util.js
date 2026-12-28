@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.22';
+LF.VERSION = '1.23';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -197,12 +197,33 @@ LF.drafts = (function () {
   const KEY = 'life.drafts';
   const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const write = m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { LF.toastError('Could not keep the draft'); } };
+  // Each entry is { rec, at }; 1.21 kept the record alone.
+  const entry = d => d && d.at && 'rec' in d ? d : { rec: d, at: 0 };
+  const changed = () => window.dispatchEvent(new Event('lf-drafts'));
   return {
-    get: k => { const d = all()[k]; return d ? JSON.parse(JSON.stringify(d)) : null; },
-    set: (k, rec) => { const m = all(); m[k] = rec; write(m); },
-    clear: k => { const m = all(); if (k in m) { delete m[k]; write(m); } }
+    get: k => { const d = all()[k]; return d ? JSON.parse(JSON.stringify(entry(d).rec)) : null; },
+    set: (k, rec) => { const m = all(); m[k] = { rec, at: Date.now() }; write(m); changed(); },
+    clear: k => { const m = all(); if (k in m) { delete m[k]; write(m); changed(); } },
+    // Drafts of one type, newest first: { key, id, rec, at }, where id is null for a new record.
+    list: type => Object.entries(all()).filter(([k]) => k.startsWith(type + ':'))
+      .map(([key, d]) => { const id = key.slice(type.length + 1); return Object.assign({ key, id: id === 'new' ? null : id }, entry(d)); })
+      .sort((a, b) => b.at - a.at)
   };
 })();
+
+// The drafts of one type as a block of rows; open(id) reopens the editor, which restores the draft.
+LF.draftBlock = function (type, label, open, cls) {
+  const list = LF.drafts.list(type).filter(d => !d.id || LF.Store.get(type, d.id));
+  if (!list.length) return null;
+  const ago = at => { const m = Math.round((Date.now() - at) / 60000); return !at ? 'earlier' : m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : LF.D.fmt(LF.D.key(new Date(at))); };
+  return LF.h('section', { class: 'block drafts' + (cls ? ' ' + cls : '') }, LF.h('h3', { text: 'Drafts' }),
+    LF.h('div', { class: 'card' }, list.map(d => LF.h('div', { class: 'job-row draft-row' },
+      LF.h('span', { class: 'draft-icon', html: LF.icon('edit', 18) }),
+      LF.h('button', { class: 'job-text', onclick: () => open(d.id) },
+        LF.h('span', { class: 'person-name', text: label(d.rec) || 'Untitled' }),
+        LF.h('span', { class: 'person-sub', text: (d.id ? 'Changes' : 'New') + ' \u00b7 kept ' + ago(d.at) })),
+      LF.h('button', { class: 'icon-btn small', html: LF.icon('trash', 16), title: 'Discard draft', 'aria-label': 'Discard draft', onclick: () => { LF.drafts.clear(d.key); LF.toast('Draft discarded'); } })))));
+};
 
 // A modal sheet: bottom sheet on a phone, centred dialog on a laptop.
 // With opts.draft { key, read, restored, discard }, a tap outside or Escape keeps unsaved changes as a draft.

@@ -220,6 +220,7 @@ LF.Gifts = (function () {
       h('div', { class: 'page-top' },
         h('div', { class: 'list-head' }, h('h1', { text: 'Gifts' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a gift', 'aria-label': 'Add a gift', onclick: () => edit(null) })),
         search),
+      LF.draftBlock('gifts', r => r.title, id => edit(id ? LF.Store.get('gifts', id) : null)),
       h('section', { class: 'block' },
         h('h3', { text: 'Coming up' }),
         coming.length ? h('div', { class: 'card' }, coming.map(o => h(o.ev ? 'button' : 'a', Object.assign({ class: 'occ-row' }, occTarget(o)),
