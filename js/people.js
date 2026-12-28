@@ -241,7 +241,7 @@ LF.People = (function () {
     for (const p of c.emails || []) if (p.value) line('mail', p.label || 'Email', p.value, 'mailto:' + p.value);
     for (const p of c.addresses || []) if (p.value) line('pin', p.label || 'Address', p.value, 'https://maps.apple.com/?q=' + encodeURIComponent(p.value.replace(/\n/g, ', ')));
     for (const p of c.links || []) if (p.value) line('link', p.label || 'Link', p.value, /^https?:/.test(p.value) ? p.value : 'https://' + p.value);
-    if (c.birthday) line('cake', 'Birthday', birthdayText(c.birthday));
+    if (c.birthday) line('cake', 'Birthday', birthdayText(c.birthday), nb ? '#/day/' + nb.date : null);
     for (const x of c.dates || []) if (x.date) line('heart', x.label || 'Date', birthdayText(x.date));
     for (const r of c.relations || []) {
       const other = r.contactId ? LF.Store.get('contacts', r.contactId) : null;
@@ -269,7 +269,7 @@ LF.People = (function () {
         c.title || c.company ? h('div', { class: 'muted', text: [c.title, c.company].filter(Boolean).join(' at ') }) : null,
         (c.tags || []).length ? h('div', { class: 'chips center' }, c.tags.map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t))) : null),
       h('div', { class: 'quick-row' }, quick),
-      nb ? h('div', { class: 'card birthday-card', style: '--c:' + bcol },
+      nb ? h('a', { class: 'card birthday-card', href: '#/day/' + nb.date, style: '--c:' + bcol },
         LF.iconEl('cake', 26),
         h('div', null,
           h('div', { class: 'big', text: nb.days === 0 ? 'Birthday today' + (nb.age != null ? ', ' + nb.age : '') : (nb.age != null ? 'Turns ' + nb.age + ' ' : 'Birthday ') + D.rel(nb.date).toLowerCase() }),

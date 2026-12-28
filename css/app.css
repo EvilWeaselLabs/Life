@@ -431,6 +431,7 @@ a:hover .conn-node circle { stroke-width: 2.5; }
 .quick:hover { background: var(--card2); }
 .birthday-card { display: flex; align-items: center; gap: 14px; padding: 16px; margin-top: 18px; color: var(--fg); }
 .birthday-card > .ic { color: var(--c); }
+a.birthday-card:hover { background: var(--hover); }
 .birthday-card .big { font: 600 18px var(--serif); }
 .card.info { margin-top: 14px; }
 .info-line { display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; }
