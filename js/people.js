@@ -109,21 +109,26 @@ LF.People = (function () {
       }
       strip.replaceChildren(...(letters.length > 1 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(L => h('span', { text: L, class: letters.includes(L) ? '' : 'none' })) : []));
     };
-    // Jumps to the first group at or after the letter under the finger.
+    // Jumps to the first group at or after the letter under the finger or pointer.
     const jump = e => {
-      const t = e.touches ? e.touches[0] : e;
-      const el = document.elementFromPoint(strip.getBoundingClientRect().left + strip.offsetWidth / 2, t.clientY);
+      const el = document.elementFromPoint(strip.getBoundingClientRect().left + strip.offsetWidth / 2, e.clientY);
       if (!el || el.parentElement !== strip) return;
       const order = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#';
       const groups = [...rows.querySelectorAll('.row-letter')];
       const target = groups.find(g => order.indexOf(g.dataset.letter) >= order.indexOf(el.textContent)) || groups[groups.length - 1];
       if (!target) return;
-      const top = document.getElementById('topbar').offsetHeight;
-      window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - top);
+      if (getComputedStyle(pane).overflowY === 'auto') pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      else window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - document.getElementById('topbar').offsetHeight);
     };
-    strip.addEventListener('touchstart', e => { e.preventDefault(); jump(e); }, { passive: false });
-    strip.addEventListener('touchmove', e => { e.preventDefault(); jump(e); }, { passive: false });
-    strip.addEventListener('click', jump);
+    let sliding = false;
+    strip.addEventListener('pointerdown', e => {
+      sliding = true;
+      jump(e);
+      try { strip.setPointerCapture(e.pointerId); } catch (err) { /* Not every pointer can be captured. */ }
+    });
+    strip.addEventListener('pointermove', e => { if (sliding) jump(e); });
+    strip.addEventListener('pointerup', () => { sliding = false; });
+    strip.addEventListener('pointercancel', () => { sliding = false; });
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)),
