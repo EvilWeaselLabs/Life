@@ -115,8 +115,6 @@ LF.Connections = (function () {
     return root;
   }
 
-  // The links the last Guess missing links added, for Undo.
-  let lastFill = null;
   // Edit: tap two people to connect them; extra holds people added to the diagram for this.
   let editing = false, picked = null;
   const extra = new Set();
@@ -173,36 +171,6 @@ LF.Connections = (function () {
     LF.App.redraw();
   }
 
-  // Adds one link and returns it, or null when the two are already linked.
-  function link(s) {
-    const o = LF.Store.get('contacts', s.owner);
-    if (!o || !LF.Store.get('contacts', s.other) || linked(s.owner, s.other)) return null;
-    LF.Store.put('contacts', Object.assign({}, o, { relations: (o.relations || []).concat({ label: s.label, contactId: s.other }) }));
-    return { owner: s.owner, label: s.label, other: s.other };
-  }
-
-  // Fills in every family link that follows from the others.
-  function fillAll() {
-    const added = implied().map(link).filter(Boolean);
-    if (added.length) lastFill = added;
-    LF.toast(added.length ? (added.length === 1 ? 'Added 1 family link' : 'Added ' + added.length + ' family links') : 'No missing family links found');
-  }
-
-  function undoFill() {
-    const list = lastFill || [];
-    lastFill = null;
-    for (const a of list) {
-      const o = LF.Store.get('contacts', a.owner);
-      if (!o) continue;
-      const i = (o.relations || []).findIndex(r => r.contactId === a.other && r.label === a.label);
-      if (i < 0) continue;
-      const relations = o.relations.slice();
-      relations.splice(i, 1);
-      LF.Store.put('contacts', Object.assign({}, o, { relations }));
-    }
-    LF.toast('Undone');
-  }
-
   // A search to bring someone into the diagram while editing.
   function adder() {
     const pick = LF.People.picker([], true, id => {
@@ -230,11 +198,7 @@ LF.Connections = (function () {
           h('button', { class: 'text-btn' + (editing ? ' strong' : ''), text: editing ? 'Done' : 'Edit', onclick: toggleEdit })),
         editing ? h('div', { class: 'conn-edit' },
           h('p', { class: 'muted', text: picked ? 'Now tap who ' + LF.People.shortName(LF.Store.get('contacts', picked)) + ' is connected to, or tap them again to let go.' : 'Tap one person, then another, to connect them or change how they are connected.' }),
-          adder()) : null,
-        h('div', { class: 'conn-tools' },
-          h('button', { class: 'pill-btn ghost', onclick: fillAll }, LF.iconEl('network', 16), 'Guess missing links'),
-          lastFill ? h('span', { class: 'grow muted', text: lastFill.length === 1 ? 'Added 1 family link' : 'Added ' + lastFill.length + ' family links' }) : null,
-          lastFill ? h('button', { class: 'text-btn', text: 'Undo', onclick: undoFill }) : null)),
+          adder()) : null),
       shown.length ? h('div', { class: 'conn-groups' }, shown.map(grp => h('div', { class: 'card conn-card' }, diagram(grp, focusId))))
         : h('p', { class: 'muted pad', text: focus ? 'No connections yet. Add one in Edit, under Connections.' : 'No connections yet. On someone\u2019s page, choose Edit and add a connection with a label such as Partner or Friend.' })));
   }
@@ -278,11 +242,6 @@ LF.Connections = (function () {
     const k = kind(label);
     return (k === 'child' || k === 'parent') && !/\sof$/i.test((label || '').trim()) ? phrase(label, true) : label;
   }
-
-  const linked = (a, b) => [a, b].some((x, i) => {
-    const c = LF.Store.get('contacts', x);
-    return c && (c.relations || []).some(r => r.contactId === [a, b][1 - i]);
-  });
 
   // Every family link that follows from the others, until nothing more follows:
   // a parent's partner is a parent too, children of one parent are siblings, siblings of a sibling are siblings,

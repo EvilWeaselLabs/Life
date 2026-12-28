@@ -651,8 +651,6 @@ a.info-line .info-value { color: var(--accent); }
 .draft-icon { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
 .drafts.in-list { margin: 4px 12px 10px; }
 .drafts.cal-drafts { margin: 0 16px 10px; flex: none; }
-.conn-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-.conn-tools .pill-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 14px; }
 .conn-edit { margin-top: 8px; display: grid; gap: 8px; }
 .conn-edit p { margin: 0; font-size: 14px; }
 .conn-node.picked circle:not(.conn-back) { stroke: var(--accent); stroke-width: 4; }
