@@ -1,6 +1,6 @@
 # Life
 
-People, dates and gifts in one place, so you can see the year ahead and the years behind. Plain HTML, CSS and JavaScript with no libraries and no build step, in the same style as Bookcase.
+People, dates and gifts in one place, so you can see the year ahead and the years behind. Plain HTML, CSS and JavaScript with no libraries and no build step.
 
 All of the data is one JSON document. Each device keeps its own copy in the browser and the app draws whatever that copy holds. A Life server (on a Raspberry Pi or any computer) can keep a shared copy so a phone and a laptop both read and change the same data.
 
