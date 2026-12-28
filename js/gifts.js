@@ -210,8 +210,9 @@ LF.Gifts = (function () {
     for (const g of inYear) for (const id of ids(g)) (yearPerson[id] = yearPerson[id] || []).push(g);
 
     main.replaceChildren(h('div', { class: 'page' },
-      h('div', { class: 'list-head' }, h('h1', { text: 'Gifts' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a gift', 'aria-label': 'Add a gift', onclick: () => edit(null) })),
-      search,
+      h('div', { class: 'page-top' },
+        h('div', { class: 'list-head' }, h('h1', { text: 'Gifts' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a gift', 'aria-label': 'Add a gift', onclick: () => edit(null) })),
+        search),
       h('section', { class: 'block' },
         h('h3', { text: 'Coming up' }),
         coming.length ? h('div', { class: 'card' }, coming.map(o => h(o.ev ? 'button' : 'a', Object.assign({ class: 'occ-row' }, occTarget(o)),

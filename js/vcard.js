@@ -171,5 +171,40 @@ LF.VCard = (function () {
     return { found: found.length, added: add.length, updated: update.length };
   }
 
-  return { parse, importText };
+  const esc = v => String(v).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const type = l => { const t = (l || '').toLowerCase(); return ['home', 'work', 'cell', 'mobile'].includes(t) ? ';TYPE=' + (t === 'mobile' ? 'CELL' : t.toUpperCase()) : ''; };
+
+  // One contact's shareable details as a vCard 3.0; notes, tags and connections stay private.
+  function fromContact(c) {
+    const out = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + esc(c.last || '') + ';' + esc(c.first || '') + ';;;', 'FN:' + esc(LF.People.name(c))];
+    if (c.nickname) out.push('NICKNAME:' + esc(c.nickname));
+    if (c.company) out.push('ORG:' + esc(c.company));
+    if (c.title) out.push('TITLE:' + esc(c.title));
+    for (const p of c.phones || []) out.push('TEL' + type(p.label) + ':' + esc(p.value));
+    for (const p of c.emails || []) out.push('EMAIL' + type(p.label) + ':' + esc(p.value));
+    for (const p of c.addresses || []) out.push('ADR' + type(p.label) + ':;;' + esc(p.value.replace(/\n/g, ', ')) + ';;;;');
+    for (const p of c.links || []) out.push('URL:' + esc(p.value));
+    if (c.birthday) out.push('BDAY:' + (c.birthday.startsWith('--') ? '--' + c.birthday.slice(2).replace('-', '') : c.birthday));
+    const photo = /^data:image\/(\w+);base64,(.+)$/.exec(c.photo || '');
+    if (photo) out.push('PHOTO;ENCODING=b;TYPE=' + photo[1].toUpperCase() + ':' + photo[2]);
+    out.push('END:VCARD');
+    return out.join('\r\n') + '\r\n';
+  }
+
+  // Shares a contact card through the share sheet, or saves the file where sharing files is not offered.
+  async function share(c) {
+    const fileName = (LF.People.name(c).replace(/[^\w\- ]+/g, '').trim() || 'contact') + '.vcf';
+    const file = new File([fromContact(c)], fileName, { type: 'text/vcard' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: LF.People.name(c) }); } catch (e) { if (e.name !== 'AbortError') LF.toastError('Could not share: ' + e.message); }
+      return;
+    }
+    const a = LF.h('a', { href: URL.createObjectURL(file), download: fileName });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  return { parse, importText, fromContact, share };
 })();

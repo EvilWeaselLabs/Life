@@ -114,15 +114,17 @@ LF.Calendar = (function () {
     const today = D.today();
     const move = n => location.replace('#/day/' + D.add(d, n));
     main.className = 'view detail-page';
-    const body = h('div', { class: 'detail-body' },
+    const bar = LF.backBar('#/calendar/month/' + d);
+    bar.append(h('div', { class: 'bar-extra' },
       h('div', { class: 'day-head' },
         h('div', null, h('h1', { text: D.fmt(d, 'day') }), h('div', { class: 'muted', text: D.rel(d) + ' \u00b7 ' + D.year(d) })),
         h('div', { class: 'cal-nav' },
           h('button', { class: 'icon-btn', html: LF.icon('back'), 'aria-label': 'Previous day', onclick: () => move(-1) }),
           h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next day', onclick: () => move(1) }),
-          h('button', { class: 'icon-btn', html: LF.icon('plus'), 'aria-label': 'New event on this day', onclick: () => LF.Events.edit(null, { date: d }) }))),
+          h('button', { class: 'icon-btn', html: LF.icon('plus'), 'aria-label': 'New event on this day', onclick: () => LF.Events.edit(null, { date: d }) })))));
+    const body = h('div', { class: 'detail-body' },
       h('div', { class: 'card' }, list.length ? h('div', { class: 'mini-list' }, list.map(o => LF.Events.row(Object.assign({}, o, { past: d < today })))) : h('p', { class: 'muted pad-s', text: 'Nothing planned.' })));
-    main.replaceChildren(LF.backBar('#/calendar/month/' + d), body);
+    main.replaceChildren(bar, body);
     LF.swipe(body, move);
   }
 

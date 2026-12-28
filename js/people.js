@@ -10,7 +10,7 @@ LF.People = (function () {
     addresses: ['Home', 'Work', 'Other'],
     links: ['Website', 'Instagram', 'LinkedIn', 'Other'],
     dates: ['Anniversary', 'Name day', 'Memorial', 'Other'],
-    relations: ['Partner', 'Child', 'Parent', 'Sibling', 'Friend', 'Other']
+    relations: ['Partner', 'Child', 'Parent', 'Sibling', 'Friend', 'Colleague', 'Other']
   };
   let query = '';
   let tag = '';
@@ -95,20 +95,23 @@ LF.People = (function () {
       let letter = null;
       const today = D.today();
       const letters = [];
+      const meFirst = sort === 'name' && !tag && !query.trim();
+      const me = meFirst ? list.find(c => c.me) : null;
+      if (meFirst) {
+        rows.append(h('div', { class: 'row-head', text: 'Me' }));
+        rows.append(me ? personRow(me, selected, today)
+          : h('button', { class: 'person-row me-add', onclick: () => edit(null, { me: true, giftReminders: false }) },
+            h('span', { class: 'avatar me-avatar', html: LF.icon('plus', 20) }),
+            h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: 'Add my details' }), h('span', { class: 'person-sub', text: 'Or turn on This is me in your contact' }))));
+      }
       for (const c of list) {
+        if (c === me) continue;
         if (sort === 'name') {
           const l = (sortKey(c)[0] || '#').toUpperCase();
           const L = /[A-Z]/.test(l) ? l : '#';
           if (L !== letter) { letter = L; letters.push(L); rows.append(h('div', { class: 'row-letter', text: L, 'data-letter': L })); }
         }
-        const nb = LF.Occ.nextBirthday(c, today);
-        const sub = sort === 'birthday' && nb ? D.fmt(nb.date, 'dm') + ' \u00b7 ' + D.rel(nb.date) + (nb.age != null ? ' \u00b7 ' + nb.age : '')
-          : [c.title, c.company].filter(Boolean).join(', ') || (c.tags || []).join(', ');
-        rows.append(h('a', { class: 'person-row' + (c.id === selected ? ' on' : ''), href: '#/people/' + c.id },
-          LF.avatar(c, 40),
-          h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: name(c) }), sub ? h('span', { class: 'person-sub', text: sub }) : null),
-          nb && nb.days <= 14 ? h('span', { class: 'badge', style: 'color:' + LF.Store.calendarMap().birthdays.colour, html: LF.icon('cake', 16) }) : null,
-          c.favourite ? h('span', { class: 'fav', html: LF.icon('star', 14) }) : null));
+        rows.append(personRow(c, selected, today));
       }
       strip.replaceChildren(...(letters.length > 1 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(L => h('span', { text: L, class: letters.includes(L) ? '' : 'none' })) : []));
       lit = '';
@@ -189,14 +192,31 @@ LF.People = (function () {
     pane.addEventListener('scroll', follow, { passive: true });
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
+      h('a', { class: 'chip tag-link', href: '#/connections' }, LF.iconEl('network', 13), 'Connections'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)),
       h('button', { class: 'chip chip-add', html: LF.icon('plus', 14), title: 'New tag', 'aria-label': 'New tag', onclick: () => LF.Tags.create() }));
     search.addEventListener('input', () => { query = search.value; clear.hidden = !query; fill(); });
     const sortSel = LF.select(sort, [['name', 'Name'], ['birthday', 'Next birthday'], ['recent', 'Recently added']], { class: 'mini-select', 'aria-label': 'Sort', onchange: e => { sort = e.target.value; fill(); } });
-    pane.append(
+    const top = h('div', { class: 'list-top' },
       h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
-      h('div', { class: 'search-wrap' }, search, clear), chips, rows, strip);
+      h('div', { class: 'search-wrap' }, search, clear), chips);
+    pane.append(top, rows, strip);
     fill();
+    // The strip starts below the fixed top of the list.
+    const place = () => { if (top.isConnected) strip.style.top = Math.round(top.getBoundingClientRect().bottom + 6) + 'px'; };
+    requestAnimationFrame(place);
+    setTimeout(place, 150);
+  }
+
+  function personRow(c, selected, today) {
+    const nb = LF.Occ.nextBirthday(c, today);
+    const sub = sort === 'birthday' && nb ? D.fmt(nb.date, 'dm') + ' \u00b7 ' + D.rel(nb.date) + (nb.age != null ? ' \u00b7 ' + nb.age : '')
+      : [c.title, c.company].filter(Boolean).join(', ') || (c.tags || []).join(', ');
+    return h('a', { class: 'person-row' + (c.id === selected ? ' on' : ''), href: '#/people/' + c.id },
+      LF.avatar(c, 40),
+      h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: name(c) }), sub ? h('span', { class: 'person-sub', text: sub }) : null),
+      nb && nb.days <= 14 ? h('span', { class: 'badge', style: 'color:' + LF.Store.calendarMap().birthdays.colour, html: LF.icon('cake', 16) }) : null,
+      c.favourite ? h('span', { class: 'fav', html: LF.icon('star', 14) }) : null);
   }
 
   function renderDetail(pane, c) {
@@ -212,6 +232,7 @@ LF.People = (function () {
     if (email) quick.push(h('a', { class: 'quick', href: 'mailto:' + email.value }, LF.iconEl('mail', 20), 'Email'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.Events.edit(null, { people: [c.id] }) }, LF.iconEl('calendar', 20), 'Plan'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.Gifts.edit(null, { contactIds: [c.id] }) }, LF.iconEl('gift', 20), 'Gift idea'));
+    quick.push(h('button', { class: 'quick', onclick: () => LF.VCard.share(c) }, LF.iconEl('share', 20), 'Share'));
 
     const info = h('div', { class: 'card info' });
     const line = (icon, label, value, href) => info.append(h(href ? 'a' : 'div', { class: 'info-line', href: href || null, target: href && /^https?:/.test(href) ? '_blank' : null, rel: 'noopener' },
@@ -227,6 +248,8 @@ LF.People = (function () {
       if (other) line('people', r.label || 'Related', name(other), '#/people/' + other.id);
       else if (r.name) line('people', r.label || 'Related', r.name);
     }
+    for (const x of LF.Connections.incoming(c)) if (!(c.relations || []).some(r => r.contactId === x.other.id)) line('people', x.label ? x.label + ' of' : 'Connected to', name(x.other), '#/people/' + x.other.id);
+    if ((c.relations || []).length || LF.Connections.incoming(c).length) line('network', 'Connections', 'See the diagram', '#/connections/' + c.id);
     if (c.howMet) line('star', 'How we met', c.howMet);
 
     const ahead = LF.Occ.between(today, D.add(today, 730)).filter(o => o.kind === 'event' && (o.ev.people || []).includes(c.id)).slice(0, 5);
@@ -270,7 +293,7 @@ LF.People = (function () {
   function multi(title, key, items, opts) {
     const box = h('div', { class: 'multi' });
     const list = h('div');
-    const addRow = (it) => {
+    const addRow = (it, focus) => {
       const labelSel = h('input', { type: 'text', class: 'multi-label', value: it.label || LABELS[key][0], list: 'labels-' + key, 'aria-label': 'Label' });
       let valueEl;
       if (key === 'dates') valueEl = dateInput(it.date || '');
@@ -286,11 +309,12 @@ LF.People = (function () {
         return v ? { label, value: v } : null;
       };
       list.append(row);
+      if (focus) (valueEl.querySelector ? valueEl.querySelector('select, input, textarea') || valueEl : valueEl).focus();
     };
-    (items || []).forEach(addRow);
+    (items && items.length ? items : opts.open ? [{}] : []).forEach(it => addRow(it));
     box.append(h('div', { class: 'multi-title', text: title }), list,
       h('datalist', { id: 'labels-' + key }, LABELS[key].map(l => h('option', { value: l }))),
-      h('button', { type: 'button', class: 'add-line', onclick: () => addRow({}) }, LF.iconEl('plus', 16), 'Add ' + opts.noun));
+      h('button', { type: 'button', class: 'add-line', onclick: () => addRow({}, true) }, LF.iconEl('plus', 16), 'Add ' + opts.noun));
     box.lfRead = () => [...list.children].map(r => r.lfRead()).filter(Boolean);
     return box;
   }
@@ -348,15 +372,16 @@ LF.People = (function () {
       tags: tagInput(rec.tags || []),
       howMet: LF.input(rec.howMet, { placeholder: 'Where or how you met' }),
       notes: h('textarea', { rows: 4, text: rec.notes || '', placeholder: 'Anything worth remembering: sizes, likes, kids\u2019 names' }),
-      gifts: h('input', { type: 'checkbox', checked: rec.giftReminders !== false })
+      gifts: h('input', { type: 'checkbox', checked: rec.giftReminders !== false }),
+      me: h('input', { type: 'checkbox', checked: !!rec.me })
     };
     const lists = {
-      phones: multi('Phone', 'phones', rec.phones, { type: 'tel', inputmode: 'tel', noun: 'phone', placeholder: 'Number' }),
-      emails: multi('Email', 'emails', rec.emails, { type: 'email', inputmode: 'email', noun: 'email', placeholder: 'Address' }),
-      addresses: multi('Address', 'addresses', rec.addresses, { noun: 'address' }),
+      phones: multi('Phone', 'phones', rec.phones, { type: 'tel', inputmode: 'tel', noun: 'number', placeholder: 'Number', open: true }),
+      emails: multi('Email', 'emails', rec.emails, { type: 'email', inputmode: 'email', noun: 'email', placeholder: 'Address', open: true }),
+      addresses: multi('Address', 'addresses', rec.addresses, { noun: 'address', open: true }),
       links: multi('Links', 'links', rec.links, { type: 'url', inputmode: 'url', noun: 'link', placeholder: 'Address' }),
       dates: multi('Other dates', 'dates', rec.dates, { noun: 'date' }),
-      relations: multi('Family and friends', 'relations', rec.relations, { noun: 'person' })
+      relations: multi('Connections', 'relations', rec.relations, { noun: 'connection' })
     };
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
       photoInput, avatarBox,
@@ -366,6 +391,7 @@ LF.People = (function () {
       h('div', { class: 'group' }, lists.phones, lists.emails, lists.addresses),
       LF.field('Tags', f.tags, 'Type to find a tag or make a new one'),
       h('label', { class: 'switch-line' }, f.gifts, h('span', null, h('b', { text: 'Gift reminders' }), h('span', { class: 'field-hint', text: 'Remind me before their birthday' + (LF.settings().christmasGifts ? ' and Christmas' : '') }))),
+      h('label', { class: 'switch-line' }, f.me, h('span', null, h('b', { text: 'This is me' }), h('span', { class: 'field-hint', text: 'Shown as Me at the top of People' }))),
       h('div', { class: 'group' }, lists.dates, lists.relations, lists.links),
       LF.field('How we met', f.howMet),
       LF.field('Notes', f.notes),
@@ -385,9 +411,12 @@ LF.People = (function () {
         rec.tags = f.tags.lfValue();
         rec.giftReminders = f.gifts.checked;
         rec.photo = photo;
+        if (f.me.checked) rec.me = true; else delete rec.me;
         for (const k in lists) rec[k] = lists[k].lfRead();
         for (const k of Object.keys(rec)) if (rec[k] === '' || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
         const saved = LF.Store.put('contacts', rec);
+        // Only one contact is Me.
+        if (saved.me) for (const o of LF.Store.all('contacts')) if (o.me && o.id !== saved.id) { delete o.me; LF.Store.put('contacts', o); }
         if (isNew) location.hash = '#/people/' + saved.id;
       }
     });

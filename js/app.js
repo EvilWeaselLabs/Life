@@ -66,7 +66,7 @@ LF.App = (function () {
 
   function readRoute() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-    route = parts.length && (TABS.some(t => t[0] === parts[0]) || ['tags', 'day', 'event'].includes(parts[0])) ? parts : ['today'];
+    route = parts.length && (TABS.some(t => t[0] === parts[0]) || ['tags', 'connections', 'day', 'event'].includes(parts[0])) ? parts : ['today'];
   }
 
   function queueDraw() {
@@ -79,17 +79,18 @@ LF.App = (function () {
   function draw(navigated) {
     const main = $('main');
     const keep = navigated ? null : { win: window.scrollY, inner: [...main.querySelectorAll('.people-list, .people-detail, .week-scroll')].map(el => el.scrollTop) };
-    const section = route[0] === 'tags' ? 'people' : route[0] === 'day' || route[0] === 'event' ? 'calendar' : route[0];
+    const section = route[0] === 'tags' || route[0] === 'connections' ? 'people' : route[0] === 'day' || route[0] === 'event' ? 'calendar' : route[0];
     document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('on', a.dataset.route === section));
     document.body.dataset.route = route[0];
     const tab = TABS.find(t => t[0] === section);
-    $('top-title').textContent = route[0] === 'tags' ? 'Tags' : tab ? tab[1] : 'Life';
+    $('top-title').textContent = route[0] === 'tags' ? 'Tags' : route[0] === 'connections' ? 'Connections' : tab ? tab[1] : 'Life';
     try {
       if (route[0] === 'calendar') LF.Calendar.render(main, route.slice(1));
       else if (route[0] === 'day') LF.Calendar.dayPage(main, route[1]);
       else if (route[0] === 'event') LF.Events.page(main, route[1], route[2]);
       else if (route[0] === 'people') LF.People.render(main, route[1]);
       else if (route[0] === 'tags') LF.Tags.render(main, route[1]);
+      else if (route[0] === 'connections') LF.Connections.render(main, route[1]);
       else if (route[0] === 'gifts') LF.Gifts.render(main);
       else LF.Today.render(main);
     } catch (err) {
