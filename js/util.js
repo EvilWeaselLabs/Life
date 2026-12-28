@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.20';
+LF.VERSION = '1.21';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -192,32 +192,55 @@ LF.menuItem = function (label, fn, cls) {
   return LF.h('button', { class: cls || '', text: label, onclick: () => { LF.menu.close(); fn(); } });
 };
 
+// Unsaved editor state on this device, keyed like 'jobs:new' or 'events:<id>'.
+LF.drafts = (function () {
+  const KEY = 'life.drafts';
+  const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const write = m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { LF.toastError('Could not keep the draft'); } };
+  return {
+    get: k => { const d = all()[k]; return d ? JSON.parse(JSON.stringify(d)) : null; },
+    set: (k, rec) => { const m = all(); m[k] = rec; write(m); },
+    clear: k => { const m = all(); if (k in m) { delete m[k]; write(m); } }
+  };
+})();
+
 // A modal sheet: bottom sheet on a phone, centred dialog on a laptop.
+// With opts.draft { key, read, restored, discard }, a tap outside or Escape keeps unsaved changes as a draft.
 LF.sheet = (function () {
   const stack = [];
 
   function open(opts) {
-    const close = () => {
+    const d = opts.draft;
+    // how: 'dismiss' for a tap outside or Escape, which keeps a draft; anything else drops it.
+    const close = how => {
       const i = stack.indexOf(api);
       if (i < 0) return;
+      if (d) {
+        const now = how === 'dismiss' ? d.read() : null;
+        if (now && (d.restored || JSON.stringify(now) !== start)) { LF.drafts.set(d.key, now); LF.toast('Kept as a draft'); }
+        else LF.drafts.clear(d.key);
+      }
       stack.splice(i, 1);
       wrap.classList.remove('show');
       setTimeout(() => wrap.remove(), 200);
       if (opts.onclose) opts.onclose();
     };
     const head = LF.h('div', { class: 'sheet-head' },
-      LF.h('button', { class: 'text-btn', text: opts.cancel || 'Cancel', onclick: close }),
+      LF.h('button', { class: 'text-btn', text: opts.cancel || 'Cancel', onclick: () => close() }),
       LF.h('div', { class: 'sheet-title', text: opts.title || '' }),
       opts.done ? LF.h('button', { class: 'text-btn strong', text: opts.doneLabel || 'Done', onclick: async () => { if (await opts.done() !== false) close(); } }) : LF.h('span', { class: 'sheet-spacer' }));
-    const body = LF.h('div', { class: 'sheet-body' }, opts.body);
+    const note = d && d.restored ? LF.h('div', { class: 'draft-note' }, LF.h('span', { class: 'grow', text: 'Draft restored' }),
+      LF.h('button', { type: 'button', class: 'text-btn', text: 'Discard', onclick: () => { close(); if (d.discard) d.discard(); } })) : null;
+    const body = LF.h('div', { class: 'sheet-body' }, note, opts.body);
     const box = LF.h('div', { class: 'sheet' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || '' }, head, body);
     const wrap = LF.h('div', { class: 'sheet-wrap' }, box);
     wrap.addEventListener('pointerdown', e => { if (e.target === wrap) wrap.lfDown = true; });
-    wrap.addEventListener('click', e => { if (e.target === wrap && wrap.lfDown) close(); wrap.lfDown = false; });
+    wrap.addEventListener('click', e => { if (e.target === wrap && wrap.lfDown) close('dismiss'); wrap.lfDown = false; });
     document.body.append(wrap);
     void wrap.offsetWidth;
     wrap.classList.add('show');
     const api = { close, body, box };
+    const start = d ? JSON.stringify(d.read()) : '';
     stack.push(api);
     const first = body.querySelector('[autofocus]');
     if (first && matchMedia('(pointer: fine)').matches) setTimeout(() => first.focus(), 60);
@@ -225,7 +248,7 @@ LF.sheet = (function () {
   }
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && stack.length && !LF.menu.isOpen()) { stack[stack.length - 1].close(); e.stopPropagation(); }
+    if (e.key === 'Escape' && stack.length && !LF.menu.isOpen()) { stack[stack.length - 1].close('dismiss'); e.stopPropagation(); }
   });
 
   return { open, isOpen: () => stack.length > 0 };

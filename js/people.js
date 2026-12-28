@@ -382,7 +382,9 @@ LF.People = (function () {
 
   function edit(c, preset) {
     const isNew = !c;
-    const rec = c ? JSON.parse(JSON.stringify(c)) : Object.assign({ giftReminders: true }, preset || {});
+    const key = 'contacts:' + (c ? c.id : 'new');
+    const draft = LF.drafts.get(key);
+    const rec = draft || (c ? JSON.parse(JSON.stringify(c)) : Object.assign({ giftReminders: true }, preset || {}));
     let photo = rec.photo || '';
     const avatarBox = h('div', { class: 'photo-pick' });
     const photoInput = h('input', { type: 'file', accept: 'image/*', hidden: true });
@@ -436,18 +438,23 @@ LF.People = (function () {
           location.hash = '#/people';
         }
       } }));
+    const collect = () => {
+      for (const k of ['first', 'last', 'nickname', 'company', 'title', 'howMet', 'notes']) rec[k] = f[k].value.trim();
+      rec.birthday = f.birthday.lfValue();
+      rec.tags = f.tags.lfValue();
+      rec.giftReminders = f.gifts.checked;
+      rec.photo = photo;
+      if (f.me.checked) rec.me = true; else delete rec.me;
+      for (const k in lists) rec[k] = lists[k].lfRead();
+      for (const k of Object.keys(rec)) if (rec[k] === '' || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
+      return rec;
+    };
     const sheet = LF.sheet.open({
       title: isNew ? 'New person' : 'Edit', body, doneLabel: 'Save',
+      draft: { key, read: collect, restored: !!draft, discard: () => edit(c, preset) },
       done: () => {
-        for (const k of ['first', 'last', 'nickname', 'company', 'title', 'howMet', 'notes']) rec[k] = f[k].value.trim();
+        collect();
         if (!rec.first && !rec.last && !rec.nickname && !rec.company) { LF.toastError('Add a name first'); return false; }
-        rec.birthday = f.birthday.lfValue();
-        rec.tags = f.tags.lfValue();
-        rec.giftReminders = f.gifts.checked;
-        rec.photo = photo;
-        if (f.me.checked) rec.me = true; else delete rec.me;
-        for (const k in lists) rec[k] = lists[k].lfRead();
-        for (const k of Object.keys(rec)) if (rec[k] === '' || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
         const saved = LF.Store.put('contacts', rec);
         // Only one contact is Me.
         if (saved.me) for (const o of LF.Store.all('contacts')) if (o.me && o.id !== saved.id) { delete o.me; LF.Store.put('contacts', o); }
@@ -498,20 +505,42 @@ LF.People = (function () {
     let chosen = [...(ids || [])];
     const box = h('div', { class: 'picker' });
     const chipsEl = h('div', { class: 'chips' });
-    const search = LF.input('', { placeholder: single ? 'Search people' : 'Add people', type: 'search' });
+    const search = LF.input('', { placeholder: single ? 'Search people' : 'Add people', type: 'search', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false' });
     const results = h('div', { class: 'picker-results' });
     const draw = () => {
       chipsEl.replaceChildren(...chosen.map(id => LF.Store.get('contacts', id)).filter(Boolean).map(c =>
         h('span', { class: 'chip person-chip' }, LF.avatar(c, 20), name(c), h('button', { type: 'button', class: 'chip-x', html: LF.icon('close', 14), 'aria-label': 'Remove', onclick: () => { chosen = chosen.filter(x => x !== c.id); draw(); } }))));
       search.hidden = single && chosen.length > 0;
     };
+    const pick = id => {
+      if (!id || chosen.includes(id)) return;
+      chosen = single ? [id] : chosen.concat(id);
+      search.value = '';
+      results.replaceChildren();
+      draw();
+    };
     const find = () => {
       const q = LF.fold(search.value).trim();
       results.replaceChildren();
       if (!q) return;
       LF.Store.all('contacts').filter(c => !chosen.includes(c.id) && LF.fold(name(c) + ' ' + (c.nickname || '')).includes(q)).slice(0, 6).forEach(c =>
-        results.append(h('button', { type: 'button', class: 'picker-item', onclick: () => { chosen = single ? [c.id] : chosen.concat(c.id); search.value = ''; results.replaceChildren(); draw(); } }, LF.avatar(c, 24), name(c))));
+        results.append(h('button', { type: 'button', class: 'picker-item', 'data-id': c.id }, LF.avatar(c, 24), name(c))));
     };
+    // Taps are read on the list, and keep the keyboard up, so a redraw or the keyboard closing mid-tap cannot lose them.
+    let down = null;
+    results.addEventListener('pointerdown', e => { e.preventDefault(); down = { x: e.clientX, y: e.clientY }; });
+    results.addEventListener('pointerup', e => {
+      const b = e.target.closest('.picker-item');
+      if (b && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) pick(b.dataset.id);
+      down = null;
+    });
+    results.addEventListener('click', e => { const b = e.target.closest('.picker-item'); if (b) pick(b.dataset.id); });
+    search.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const b = results.querySelector('.picker-item');
+      if (b) pick(b.dataset.id);
+    });
     search.addEventListener('input', find);
     box.append(chipsEl, search, results);
     draw();

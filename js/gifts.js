@@ -136,7 +136,9 @@ LF.Gifts = (function () {
 
   function edit(g, preset) {
     const isNew = !g;
-    const rec = g ? Object.assign({}, g) : Object.assign({ status: 'idea' }, preset || {});
+    const key = 'gifts:' + (g ? g.id : 'new');
+    const draft = LF.drafts.get(key);
+    const rec = draft || (g ? Object.assign({}, g) : Object.assign({ status: 'idea' }, preset || {}));
     const people = LF.People.picker(ids(rec));
     const ev = rec.eventId ? LF.Store.get('events', rec.eventId) : null;
     const eventBox = rec.eventId ? h('div', { class: 'linked-event' }, LF.iconEl('calendar', 18), h('span', { class: 'grow', text: (ev ? ev.title : rec.occasion || 'Event') + (rec.year ? ' ' + rec.year : '') }),
@@ -166,26 +168,31 @@ LF.Gifts = (function () {
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete gift', onclick: async () => {
         if (await LF.confirm('Delete ' + (g.title || 'this gift') + '?', 'Delete', true)) { LF.Store.remove('gifts', g.id); sheet.close(); }
       } }));
+    const collect = () => {
+      rec.contactIds = people.lfValue();
+      delete rec.contactId;
+      if (!rec.contactIds.length) delete rec.contactIds;
+      rec.title = f.title.value.trim();
+      rec.status = f.status.value;
+      rec.occasion = f.occasion.value;
+      rec.year = /^\d{4}$/.test(f.year.value.trim()) ? +f.year.value.trim() : '';
+      const p = f.price.value.replace(/[^\d.]/g, '');
+      rec.price = p ? +p : '';
+      rec.link = f.link.value.trim();
+      rec.date = f.date.value;
+      rec.notes = f.notes.value.trim();
+      for (const k of Object.keys(rec)) if (rec[k] === '') delete rec[k];
+      return rec;
+    };
     const sheet = LF.sheet.open({
       title: isNew ? 'New gift' : 'Gift', body, doneLabel: 'Save',
       done: () => {
-        rec.contactIds = people.lfValue();
-        delete rec.contactId;
-        if (!rec.contactIds.length) delete rec.contactIds;
-        rec.title = f.title.value.trim();
+        collect();
         if (!rec.contactIds && !rec.eventId) { LF.toastError('Choose who it is for'); return false; }
         if (!rec.title) { LF.toastError('Say what the gift is'); return false; }
-        rec.status = f.status.value;
-        rec.occasion = f.occasion.value;
-        rec.year = /^\d{4}$/.test(f.year.value.trim()) ? +f.year.value.trim() : '';
-        const p = f.price.value.replace(/[^\d.]/g, '');
-        rec.price = p ? +p : '';
-        rec.link = f.link.value.trim();
-        rec.date = f.date.value;
-        rec.notes = f.notes.value.trim();
-        for (const k of Object.keys(rec)) if (rec[k] === '') delete rec[k];
         LF.Store.put('gifts', rec);
-      }
+      },
+      draft: { key, read: collect, restored: !!draft, discard: () => edit(g, preset) }
     });
   }
 

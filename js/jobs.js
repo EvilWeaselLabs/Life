@@ -86,21 +86,27 @@ LF.Jobs = (function () {
 
   function edit(j, preset) {
     const isNew = !j;
-    const rec = j ? Object.assign({}, j) : Object.assign({ date: D.today() }, preset || {});
+    const key = 'jobs:' + (j ? j.id : 'new');
+    const draft = LF.drafts.get(key);
+    const rec = draft || (j ? Object.assign({}, j) : Object.assign({ date: D.today() }, preset || {}));
     const f = {
       title: LF.input(rec.title, { placeholder: 'What needs doing?', autofocus: true }),
       date: LF.input(rec.date || '', { type: 'date' }),
       people: LF.People.picker(rec.contactIds || []),
       notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Details' })
     };
-    const read = () => {
+    const collect = () => {
       rec.title = f.title.value.trim();
-      if (!rec.title) { LF.toastError('Say what needs doing'); return false; }
       rec.date = f.date.value;
       rec.contactIds = f.people.lfValue();
       rec.notes = f.notes.value.trim();
       for (const k of ['date', 'notes']) if (!rec[k]) delete rec[k];
       if (!rec.contactIds.length) delete rec.contactIds;
+      return rec;
+    };
+    const read = () => {
+      collect();
+      if (!rec.title) { LF.toastError('Say what needs doing'); return false; }
       return true;
     };
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
@@ -114,7 +120,8 @@ LF.Jobs = (function () {
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete job', onclick: async () => {
         if (await LF.confirm('Delete "' + j.title + '"? It will not go into the history.', 'Delete', true)) { LF.Store.remove('jobs', j.id); sheet.close(); }
       } }));
-    const sheet = LF.sheet.open({ title: isNew ? 'New job' : 'Job', body, doneLabel: 'Save', done: () => { if (!read()) return false; LF.Store.put('jobs', rec); } });
+    const sheet = LF.sheet.open({ title: isNew ? 'New job' : 'Job', body, doneLabel: 'Save', done: () => { if (!read()) return false; LF.Store.put('jobs', rec); },
+      draft: { key, read: collect, restored: !!draft, discard: () => edit(j, preset) } });
   }
 
   // A person's open jobs, for their page.

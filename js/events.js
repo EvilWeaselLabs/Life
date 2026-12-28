@@ -123,11 +123,13 @@ LF.Events = (function () {
   // Opens the editor; preset fills a new event (date, time, people).
   function edit(ev, preset) {
     const isNew = !ev;
+    const key = 'events:' + (ev ? ev.id : 'new');
+    const draft = LF.drafts.get(key);
     const p = preset || {};
     const start = p.date || D.today();
     const hour = start === D.today() ? Math.min(22, new Date().getHours() + 1) : 9;
     const t = p.allDay ? '' : p.time || D.pad(hour) + ':00';
-    const rec = ev ? JSON.parse(JSON.stringify(ev)) : { start, end: start, startTime: t, endTime: t ? D.pad(Math.min(23, +t.slice(0, 2) + 1)) + t.slice(2) : '', calendar: p.calendar || 'personal', people: p.people || [] };
+    const rec = draft || ev ? JSON.parse(JSON.stringify(draft || ev)) : { start, end: start, startTime: t, endTime: t ? D.pad(Math.min(23, +t.slice(0, 2) + 1)) + t.slice(2) : '', calendar: p.calendar || 'personal', people: p.people || [] };
     const allDay = h('input', { type: 'checkbox', checked: !rec.startTime });
     const gift = h('input', { type: 'checkbox', checked: !!rec.gift });
     const f = {
@@ -176,35 +178,40 @@ LF.Events = (function () {
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete event', onclick: async () => {
         if (await LF.confirm('Delete ' + (ev.title || 'this event') + (ev.repeat && ev.repeat.freq ? ', every time it repeats' : '') + '?', 'Delete', true)) { LF.Store.remove('events', ev.id); sheet.close(); }
       } }));
+    const collect = () => {
+      rec.title = f.title.value.trim();
+      rec.start = f.start.value;
+      rec.end = D.valid(f.end.value) && f.end.value > rec.start ? f.end.value : rec.start;
+      if (allDay.checked) { rec.startTime = ''; rec.endTime = ''; }
+      else {
+        rec.startTime = f.startTime.value || '09:00';
+        rec.endTime = f.endTime.value || rec.startTime;
+        if (rec.end === rec.start && rec.endTime < rec.startTime) rec.endTime = rec.startTime;
+      }
+      const rv = f.repeat.value;
+      rec.repeat = rv ? { freq: rv === 'fortnightly' ? 'weekly' : rv, interval: rv === 'fortnightly' ? 2 : 1 } : null;
+      if (rec.repeat && D.valid(f.until.value)) rec.repeat.until = f.until.value;
+      rec.calendar = f.calendar.value;
+      rec.location = f.location.value.trim();
+      rec.people = people.lfValue();
+      rec.reminders = f.remind.lfValue();
+      delete rec.remind;
+      rec.notes = f.notes.value.trim();
+      if (gift.checked) rec.gift = true; else delete rec.gift;
+      for (const k of Object.keys(rec)) if (rec[k] === '' || rec[k] == null || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
+      if (!rec.startTime) rec.startTime = '';
+      return rec;
+    };
     const sheet = LF.sheet.open({
       title: isNew ? 'New event' : 'Edit event', body, doneLabel: 'Save',
       done: () => {
-        rec.title = f.title.value.trim();
-        if (!rec.title) { LF.toastError('Give it a title'); return false; }
+        if (!f.title.value.trim()) { LF.toastError('Give it a title'); return false; }
         if (!D.valid(f.start.value)) { LF.toastError('Choose a start date'); return false; }
-        rec.start = f.start.value;
-        rec.end = D.valid(f.end.value) && f.end.value > rec.start ? f.end.value : rec.start;
-        if (allDay.checked) { rec.startTime = ''; rec.endTime = ''; }
-        else {
-          rec.startTime = f.startTime.value || '09:00';
-          rec.endTime = f.endTime.value || rec.startTime;
-          if (rec.end === rec.start && rec.endTime < rec.startTime) rec.endTime = rec.startTime;
-        }
-        const rv = f.repeat.value;
-        rec.repeat = rv ? { freq: rv === 'fortnightly' ? 'weekly' : rv, interval: rv === 'fortnightly' ? 2 : 1 } : null;
-        if (rec.repeat && D.valid(f.until.value)) rec.repeat.until = f.until.value;
-        rec.calendar = f.calendar.value;
-        rec.location = f.location.value.trim();
-        rec.people = people.lfValue();
-        rec.reminders = f.remind.lfValue();
-        delete rec.remind;
-        rec.notes = f.notes.value.trim();
-        if (gift.checked) rec.gift = true; else delete rec.gift;
-        for (const k of Object.keys(rec)) if (rec[k] === '' || rec[k] == null || (Array.isArray(rec[k]) && !rec[k].length)) delete rec[k];
-        if (!rec.startTime) rec.startTime = '';
+        collect();
         LF.Store.put('events', rec);
         LF.toast(isNew ? 'Added to ' + D.fmt(rec.start) : 'Saved');
-      }
+      },
+      draft: { key, read: collect, restored: !!draft, discard: () => edit(ev, preset) }
     });
   }
 

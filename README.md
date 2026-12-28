@@ -14,6 +14,7 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 - Connections: a person's page lists their connections both ways (if Ada lists Eli as Child, Eli's page shows Child of Ada). The Connections chip on People, or See the diagram on a person's page, draws each group of connected people as a small diagram, with Me in the middle of yours; tap anyone to open them.
 - Tags: tap any tag (on People or on a person's page) to open it: remove people, add people from a searchable list, rename it everywhere or delete it. New tag, under the tags on People, makes a new one, and the back arrow lists every tag with how many people have it.
 - Jobs: things to do by a date, optionally with people. An open job shows on its day in the calendar (in the Jobs calendar, which can be hidden like any other) and, once that day has passed, stays on today until it is finished. Tick the circle for Done, or open it for Done or Not done; either takes it off the calendar and into the history, where it can be reopened or deleted. The Jobs tab, after Calendar, counts the jobs due today or overdue; Today lists them too, and a person's page has their open jobs and a Job button.
+- Drafts: tapping outside an editor for a person, event, gift or job (or pressing Esc) keeps what was typed as a draft on that device. Opening the same editor again brings it back, with Discard to start afresh; Cancel and Save clear it.
 - Gifts: ideas, bought and given, each for one or more people (or an event), with the occasion, year, price, link and notes. A shared gift shows on each person's page, with who else it is for. Gift reminders are set in Settings, as many as you like (1 month, 1 week and 1 day before by default). Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page keeps its title and search in place while scrolling, and shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box and their gift history by year.
 - Search (`/` or Cmd K): people, events (with the next or last date), gifts and notes.
 - Import contacts from a .vcf file exported from iPhone, Mac or Google Contacts. People already in Life with the same name only have their empty details filled in.
@@ -30,7 +31,7 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 | 1 to 4 | Today, Calendar, People, Gifts |
 | Left, Right | Previous and next in the calendar |
 | T | Back to today in the calendar |
-| Esc | Close the open sheet or menu |
+| Esc | Close the open sheet or menu (an editor keeps a draft) |
 
 ## Where things are stored
 
