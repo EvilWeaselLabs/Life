@@ -118,20 +118,9 @@ LF.Connections = (function () {
     return { owner: s.owner, label: s.label, other: s.other };
   }
 
-  // Fills in every family link that follows from the others, repeating until nothing more follows.
+  // Fills in every family link that follows from the others.
   function fillAll() {
-    const added = [];
-    for (let pass = 0; pass < 10; pass++) {
-      let n = 0;
-      for (const c of LF.Store.all('contacts')) {
-        const fresh = LF.Store.get('contacts', c.id);
-        for (const s of suggestions(fresh, (fresh.relations || []).filter(r => r.contactId))) {
-          const done = link(s);
-          if (done) { added.push(done); n++; }
-        }
-      }
-      if (!n) break;
-    }
+    const added = implied().map(link).filter(Boolean);
     if (added.length) lastFill = added;
     LF.toast(added.length ? (added.length === 1 ? 'Added 1 family link' : 'Added ' + added.length + ' family links') : 'No missing family links found');
   }
@@ -177,23 +166,15 @@ LF.Connections = (function () {
     return out;
   }
 
-  // 'parent', 'child' or 'sibling' for family labels, else null.
+  // 'parent', 'child', 'sibling' or 'partner' for family labels, else null; step and half count, grand and in-law do not.
   function kind(label) {
-    const l = (label || '').toLowerCase();
-    if (/child|son|daughter/.test(l)) return 'child';
-    if (/parent|mother|father|mum|mom|dad/.test(l)) return 'parent';
-    if (/sibling|brother|sister/.test(l)) return 'sibling';
+    const l = (label || '').toLowerCase().trim().replace(/^(step|half)[- ]?/, '');
+    if (/in[- ]?law/.test(l)) return null;
+    if (/^(child|children|son|daughter|kid)s?\b/.test(l)) return 'child';
+    if (/^(parent|mother|father|mum|mom|mam|dad|mummy|daddy)s?\b/.test(l)) return 'parent';
+    if (/^(sibling|brother|sister|sis|bro)s?\b/.test(l)) return 'sibling';
+    if (/^(partner|wife|husband|spouse|girlfriend|boyfriend|fianc)/.test(l)) return 'partner';
     return null;
-  }
-  const FLIP = { parent: 'child', child: 'parent', sibling: 'sibling' };
-
-  // Ids of c's parents, children or siblings, from both people's connections.
-  function family(c, want) {
-    const out = new Set();
-    for (const r of c.relations || []) if (r.contactId && kind(r.label) === want) out.add(r.contactId);
-    for (const x of incoming(c)) { const k = kind(x.label); if (k && FLIP[k] === want) out.add(x.other.id); }
-    out.delete(c.id);
-    return [...out].filter(id => LF.Store.get('contacts', id));
   }
 
   const linked = (a, b) => [a, b].some((x, i) => {
@@ -201,44 +182,73 @@ LF.Connections = (function () {
     return c && (c.relations || []).some(r => r.contactId === [a, b][1 - i]);
   });
 
-  // Family links that follow from the connections just added to c: shared parents, and siblings of siblings.
-  function suggestions(c, added) {
-    const out = [], seen = new Set();
+  // Every family link that follows from the others, until nothing more follows:
+  // a parent's partner is a parent too, children of one parent are siblings, siblings of a sibling are siblings,
+  // and siblings share their parents. Pairs already linked in any way are left alone.
+  // override stands in for one contact, to compare with how things were before an edit.
+  function implied(override) {
+    const people = LF.Store.all('contacts').filter(c => !override || c.id !== override.id).concat(override && override.relations ? [override] : []);
+    const ids = new Set(LF.Store.all('contacts').map(c => c.id));
+    const P = new Map(), S = new Map(), Q = new Map();
+    const of = (m, a) => { if (!m.has(a)) m.set(a, new Set()); return m.get(a); };
+    const pk = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+    const pairs = new Set();
+    for (const c of people) for (const r of c.relations || []) {
+      const o = r.contactId;
+      if (!o || !ids.has(o) || o === c.id) continue;
+      pairs.add(pk(c.id, o));
+      const k = kind(r.label);
+      if (k === 'child') of(P, o).add(c.id);
+      else if (k === 'parent') of(P, c.id).add(o);
+      else if (k === 'sibling') { of(S, c.id).add(o); of(S, o).add(c.id); }
+      else if (k === 'partner') { of(Q, c.id).add(o); of(Q, o).add(c.id); }
+    }
+    const out = [];
     const name = id => LF.People.name(LF.Store.get('contacts', id));
-    // owner gets { label, contactId: other }.
-    const add = (owner, label, other, text) => {
-      const key = [owner, other].sort().join('|');
-      if (owner === other || seen.has(key) || linked(owner, other)) return;
-      seen.add(key);
-      out.push({ owner, label, other, text });
+    const parent = (child, p) => {
+      if (child === p || pairs.has(pk(child, p))) return false;
+      pairs.add(pk(child, p));
+      of(P, child).add(p);
+      out.push({ owner: p, label: 'Child', other: child, text: name(p) + ' is ' + name(child) + '\u2019s parent' });
+      return true;
     };
-    for (const r of added) {
-      const x = r.contactId, k = kind(r.label);
-      if (!x || !LF.Store.get('contacts', x)) continue;
-      const X = LF.Store.get('contacts', x);
-      if (k === 'child') {
-        for (const y of family(X, 'sibling')) add(c.id, 'Child', y, name(c.id) + ' is ' + name(y) + '\u2019s parent');
-      } else if (k === 'parent') {
-        for (const y of family(c, 'sibling')) add(y, 'Parent', x, name(x) + ' is ' + name(y) + '\u2019s parent');
-      } else if (k === 'sibling') {
-        for (const p of family(c, 'parent')) add(x, 'Parent', p, name(p) + ' is ' + name(x) + '\u2019s parent');
-        for (const p of family(X, 'parent')) add(c.id, 'Parent', p, name(p) + ' is ' + name(c.id) + '\u2019s parent');
-        for (const z of family(X, 'sibling')) add(c.id, 'Sibling', z, name(c.id) + ' and ' + name(z) + ' are siblings');
-        for (const z of family(c, 'sibling')) add(x, 'Sibling', z, name(x) + ' and ' + name(z) + ' are siblings');
-      }
+    const sibling = (a, b) => {
+      if (a === b || pairs.has(pk(a, b))) return false;
+      pairs.add(pk(a, b));
+      of(S, a).add(b);
+      of(S, b).add(a);
+      out.push({ owner: a, label: 'Sibling', other: b, text: name(a) + ' and ' + name(b) + ' are siblings' });
+      return true;
+    };
+    for (let more = true, pass = 0; more && pass < 50; pass++) {
+      more = false;
+      for (const [child, ps] of [...P]) for (const p of [...ps]) for (const q of [...(Q.get(p) || [])]) if (parent(child, q)) more = true;
+      const kids = new Map();
+      for (const [child, ps] of P) for (const p of ps) of(kids, p).add(child);
+      for (const ks of kids.values()) { const a = [...ks]; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (sibling(a[i], a[j])) more = true; }
+      for (const [x, ss] of [...S]) for (const y of [...ss]) for (const z of [...(S.get(y) || [])]) if (z !== x && sibling(x, z)) more = true;
+      for (const [x, ss] of [...S]) for (const y of [...ss]) for (const p of [...(P.get(x) || [])]) if (p !== y && parent(y, p)) more = true;
     }
     return out;
   }
 
+  // Family links that follow from an edit: those implied now that were not before it.
+  function suggestions(before) {
+    const key = s => [s.owner, s.other].sort().join('|');
+    const had = new Set(implied(before).map(key));
+    return implied().filter(s => !had.has(key(s)));
+  }
+
   // After a save: offers the family links that follow, all ticked, to add in one go.
-  function suggest(c, added) {
-    const list = suggestions(c, added);
+  // before is the contact as it was, or { id } for a new one.
+  function suggest(before) {
+    const list = suggestions(before.relations ? before : { id: before.id, relations: [] });
     if (!list.length) return;
     const boxes = list.map(() => h('input', { type: 'checkbox', checked: true }));
     LF.sheet.open({
       title: 'Also link?', cancel: 'Skip', doneLabel: 'Add',
       body: h('div', { class: 'form' },
-        h('p', { class: 'muted', text: 'These follow from the connection you added. Untick any that are not right, such as a half-sibling with a different parent.' }),
+        h('p', { class: 'muted', text: 'These follow from the connection you added. Untick any that are not right, such as a half-sibling or a step-parent.' }),
         list.map((s, i) => h('label', { class: 'switch-line' }, boxes[i], h('b', { text: s.text })))),
       done: () => {
         let n = 0;
