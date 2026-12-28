@@ -77,7 +77,7 @@ class Store:
         now = time.time()
         if names and now - os.path.getmtime(os.path.join(self.backups, names[-1])) < BACKUP_EVERY:
             return
-        shutil.copy2(self.path, os.path.join(self.backups, time.strftime('life-%Y%m%d-%H%M%S.json')))
+        shutil.copyfile(self.path, os.path.join(self.backups, time.strftime('life-%Y%m%d-%H%M%S.json')))
         for n in names:
             p = os.path.join(self.backups, n)
             if now - os.path.getmtime(p) > BACKUP_DAYS * 86400:
