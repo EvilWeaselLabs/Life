@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.29';
+LF.VERSION = '1.30';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -381,6 +381,79 @@ LF.haptic = (function () {
     label.click();
   };
 })();
+
+// Drag to reorder a container's items: press and hold on touch, or press and move with a mouse; drop(from, to) gets the indexes.
+LF.sortable = function (box, opts) {
+  const items = () => [...box.children].filter(el => el.matches(opts.item));
+  const grab = t => { const hd = t.closest && t.closest(opts.handle || opts.item); const el = hd && hd.closest(opts.item); return el && el.parentElement === box ? el : null; };
+  let start = null, drag = null, timer = 0, scroller = 0, skipClick = false;
+  function begin() {
+    drag = { el: start.el, from: items().indexOf(start.el), y: start.y };
+    drag.el.classList.add('dragging');
+    box.classList.add('sorting');
+    LF.haptic();
+    // Scrolls the page while held near the top or bottom edge.
+    scroller = setInterval(() => {
+      const edge = drag.y < 70 ? -1 : drag.y > innerHeight - 90 ? 1 : 0;
+      if (edge) { scrollBy(0, edge * 12); move(drag.y); }
+    }, 16);
+  }
+  function move(y) {
+    drag.y = y;
+    const others = items().filter(o => o !== drag.el);
+    const n = others.filter(o => { const r = o.getBoundingClientRect(); return y > r.top + r.height / 2; }).length;
+    if (items().indexOf(drag.el) === n) return;
+    if (others[n]) others[n].before(drag.el); else others[others.length - 1].after(drag.el);
+  }
+  function end() {
+    clearTimeout(timer);
+    start = null;
+    if (!drag) return false;
+    clearInterval(scroller);
+    const d = drag, to = items().indexOf(d.el);
+    drag = null;
+    d.el.classList.remove('dragging');
+    box.classList.remove('sorting');
+    if (to !== d.from) opts.drop(d.from, to);
+    return true;
+  }
+  // Mouse: a drag starts once the pointer moves a few pixels.
+  const mmove = e => {
+    if (!start) return;
+    if (!drag && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) { begin(); getSelection().removeAllRanges(); }
+    if (drag) { e.preventDefault(); move(e.clientY); }
+  };
+  const mup = () => {
+    removeEventListener('pointermove', mmove);
+    removeEventListener('pointerup', mup);
+    if (end()) { skipClick = true; setTimeout(() => { skipClick = false; }, 0); }
+  };
+  box.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    const el = grab(e.target);
+    if (!el) return;
+    start = { el, x: e.clientX, y: e.clientY };
+    addEventListener('pointermove', mmove);
+    addEventListener('pointerup', mup);
+  });
+  box.addEventListener('click', e => { if (skipClick) { e.preventDefault(); e.stopPropagation(); skipClick = false; } }, true);
+  // Touch: a drag starts after holding still; moving first scrolls as usual.
+  box.addEventListener('touchstart', e => {
+    const el = e.touches.length === 1 && grab(e.target);
+    if (!el) return;
+    start = { el, x: e.touches[0].clientX, y: e.touches[0].clientY };
+    timer = setTimeout(begin, 350);
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (drag) { e.preventDefault(); move(t.clientY); }
+    else if (start && Math.hypot(t.clientX - start.x, t.clientY - start.y) > 8) { clearTimeout(timer); start = null; }
+  }, { passive: false });
+  const tend = e => { if (end() && e.cancelable) e.preventDefault(); };
+  box.addEventListener('touchend', tend);
+  box.addEventListener('touchcancel', tend);
+  return box;
+};
 
 // Form field helpers for the editors.
 LF.field = function (label, input, hint) {

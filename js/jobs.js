@@ -21,10 +21,32 @@ LF.Jobs = (function () {
     return j.date < today ? today : j.date;
   }
 
-  // Names of the job lists in use, sorted.
+  // Names of the job lists in use, in the saved order, then any others by name.
   function lists() {
     const names = new Set(LF.Store.all('jobs').filter(j => !j.finished && j.list).map(j => j.list));
-    return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    const saved = (LF.settings().jobListOrder || []).filter(n => names.has(n));
+    const rest = [...names].filter(n => !saved.includes(n)).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    return saved.concat(rest);
+  }
+
+  // Place of an undated job within its list or Todo.
+  const rank = j => j.order != null ? j.order : j.created || 0;
+  const byRank = (a, b) => rank(a) - rank(b);
+
+  // Moves one job between its new neighbours, renumbering the group only when there is no room.
+  function moveJob(group, from, to) {
+    const moved = group[from], rest = group.filter(j => j !== moved);
+    const prev = rest[to - 1], next = rest[to];
+    const order = prev && next ? (rank(prev) + rank(next)) / 2 : prev ? rank(prev) + 1000 : next ? rank(next) - 1000 : 0;
+    if ((!prev || order > rank(prev)) && (!next || order < rank(next))) { LF.Store.put('jobs', Object.assign({}, moved, { order })); return; }
+    rest.splice(to, 0, moved);
+    rest.forEach((j, i) => { if (j.order !== i * 1000) LF.Store.put('jobs', Object.assign({}, j, { order: i * 1000 })); });
+  }
+
+  function moveList(from, to) {
+    const names = lists();
+    names.splice(to, 0, names.splice(from, 1)[0]);
+    LF.Store.setSetting('jobListOrder', names);
   }
 
   function finish(j, outcome) {
@@ -80,20 +102,20 @@ LF.Jobs = (function () {
     const late = list.filter(j => j.date && j.date < today);
     const now = list.filter(j => j.date === today);
     const later = list.filter(j => j.date && j.date > today);
-    const todo = list.filter(j => !j.date && !j.list);
+    const todo = list.filter(j => !j.date && !j.list).sort(byRank);
     const past = history();
     const section = (title, items) => items.length ? h('section', { class: 'block' }, h('h3', { text: title }), h('div', { class: 'card' }, items.map(j => row(j, today)))) : null;
     const folder = name => {
-      const items = list.filter(j => !j.date && j.list === name);
+      const items = list.filter(j => !j.date && j.list === name).sort(byRank);
       if (!items.length) return null;
       const shown = openLists.has(name);
       return h('div', { class: 'job-list' + (shown ? ' open' : '') },
         h('button', { class: 'job-list-head', 'aria-expanded': String(shown), onclick: () => { shown ? openLists.delete(name) : openLists.add(name); render(main); } },
           LF.iconEl('next', 16, 'job-list-arrow'), h('span', { class: 'grow', text: name }), h('span', { class: 'muted', text: String(items.length) })),
-        shown ? h('div', { class: 'job-list-body' }, items.map(j => row(j, today, true)),
+        shown ? LF.sortable(h('div', { class: 'job-list-body' }, items.map(j => row(j, today, true)),
           h('div', { class: 'job-list-tools' },
             h('button', { class: 'text-btn', onclick: () => edit(null, { list: name }) }, LF.iconEl('plus', 16), 'Add'),
-            h('button', { class: 'text-btn', text: 'Rename', onclick: () => renameList(name) }))) : null);
+            h('button', { class: 'text-btn', text: 'Rename', onclick: () => renameList(name) }))), { item: '.job-row', drop: (a, b) => moveJob(items, a, b) }) : null);
     };
     const folders = lists().map(folder).filter(Boolean);
     main.replaceChildren(h('div', { class: 'page' },
@@ -108,8 +130,8 @@ LF.Jobs = (function () {
             h('button', { class: 'text-btn', text: 'New list', onclick: newList }),
             h('button', { class: 'icon-btn small', html: LF.icon('plus', 18), title: 'Add a todo', 'aria-label': 'Add a todo', onclick: () => edit(null, { date: '' }) }))),
         todo.length || folders.length ? null : h('p', { class: 'muted pad-s', text: 'Jobs without a date, for ideas to act on some day. Give one a date to schedule it.' }),
-        todo.length ? h('div', { class: 'card' }, todo.map(j => row(j, today, true))) : null,
-        folders.length ? h('div', { class: 'card job-lists' }, folders) : null),
+        todo.length ? LF.sortable(h('div', { class: 'card' }, todo.map(j => row(j, today, true))), { item: '.job-row', drop: (a, b) => moveJob(todo, a, b) }) : null,
+        folders.length ? LF.sortable(h('div', { class: 'card job-lists' }, folders), { item: '.job-list', handle: '.job-list-head', drop: moveList }) : null),
       past.length ? h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'History' }),
           h('button', { class: 'text-btn', text: showHistory ? 'Hide' : 'Show ' + past.length, onclick: () => { showHistory = !showHistory; render(main); } })),
@@ -199,6 +221,8 @@ LF.Jobs = (function () {
       }
       openLists.delete(old);
       if (n) openLists.add(n);
+      const order = LF.settings().jobListOrder || [];
+      if (order.includes(old)) LF.Store.setSetting('jobListOrder', n && !order.includes(n) ? order.map(x => x === old ? n : x) : order.filter(x => x !== old));
       LF.toast(n ? 'Renamed to ' + n : 'Moved to Todo');
     };
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); s.close(); } });
