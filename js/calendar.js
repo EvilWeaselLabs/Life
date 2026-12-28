@@ -3,7 +3,7 @@
 // Calendar views: month, week, agenda and year.
 LF.Calendar = (function () {
   const h = LF.h, D = LF.D;
-  const VIEWS = [['agenda', 'Agenda'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
+  const VIEWS = [['agenda', 'Agenda'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['birthdays', 'Birthdays']];
   const HOUR = 48;
   let view = localStorage.getItem('life.calView') || 'month';
   let cursor = D.today();
@@ -20,7 +20,7 @@ LF.Calendar = (function () {
     const body = h('div', { class: 'cal-body' + (slide ? (slide > 0 ? ' slide-l' : ' slide-r') : '') });
     slide = 0;
     main.replaceChildren(toolbar(), body);
-    ({ month, week, agenda, year })[view](body);
+    ({ month, week, agenda, year, birthdays })[view](body);
     if (view !== 'agenda') LF.swipe(body, dir => { slide = dir; go(null, step(dir)); });
   }
 
@@ -37,13 +37,14 @@ LF.Calendar = (function () {
       return D.MONTHS[D.month(a) - 1].slice(0, 3) + ' - ' + D.MONTHS[D.month(b) - 1].slice(0, 3) + ' ' + D.year(b);
     }
     if (view === 'agenda') return 'Agenda';
+    if (view === 'birthdays') return 'Birthdays';
     return mon(D.month(cursor)) + ' ' + D.year(cursor);
   }
 
   function step(dir) {
     if (view === 'month') return D.addMonths(D.make(D.year(cursor), D.month(cursor), 1), dir);
     if (view === 'week') return D.add(cursor, dir * (narrow() ? 3 : 7));
-    if (view === 'year') return D.make(D.year(cursor) + dir, D.month(cursor), 1);
+    if (view === 'year' || view === 'birthdays') return D.make(D.year(cursor) + dir, D.month(cursor), 1);
     return D.add(cursor, dir * 30);
   }
 
@@ -214,6 +215,27 @@ LF.Calendar = (function () {
     list.append(h('button', { class: 'load-more', text: 'Show more', onclick: () => { agendaAhead += 90; render(body.parentElement, []); } }));
     body.append(list);
     if (anchor && !agendaBack) requestAnimationFrame(() => { body.scrollTop += anchor.getBoundingClientRect().top - body.getBoundingClientRect().top - 50; });
+  }
+
+  // Birthdays and other yearly dates for twelve months from the cursor's month.
+  function birthdays(body) {
+    const today = D.today();
+    const from = D.make(D.year(cursor), D.month(cursor), 1), to = D.add(D.addMonths(from, 12), -1);
+    const list = LF.Occ.between(from, to).filter(o => o.kind === 'birthday' || o.kind === 'date').sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+    const box = h('div', { class: 'agenda' });
+    let lastMonth = '';
+    for (const o of list) {
+      const mk = o.date.slice(0, 7);
+      if (mk !== lastMonth) { lastMonth = mk; box.append(h('div', { class: 'agenda-month', text: D.fmt(o.date, 'my') })); }
+      const what = o.kind === 'birthday' ? (o.age != null ? 'Turns ' + o.age : 'Birthday') : o.label + (o.age ? ' (' + o.age + ')' : '');
+      box.append(h('a', { class: 'occ-row bday-row' + (o.date < today ? ' past' : '') + (o.date === today ? ' today' : ''), href: '#/people/' + o.contact.id },
+        h('span', { class: 'occ-date' }, h('b', { text: D.day(o.date) }), h('span', { text: D.DAYS[D.weekday(o.date)].slice(0, 3) })),
+        LF.avatar(o.contact, 36),
+        h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: LF.People.name(o.contact) }), h('span', { class: 'person-sub', text: what + ' \u00b7 ' + D.rel(o.date) })),
+        h('span', { class: 'bday-icon', style: 'color:' + o.colour, html: LF.icon(o.kind === 'birthday' ? 'cake' : 'heart', 18) })));
+    }
+    if (!list.length) box.append(h('p', { class: 'muted pad', text: 'No birthdays or dates in these twelve months. Add a birthday on someone\u2019s page, or turn on the Birthdays and dates calendar.' }));
+    body.append(box);
   }
 
   function year(body) {

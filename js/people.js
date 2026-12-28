@@ -193,13 +193,13 @@ LF.People = (function () {
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
       h('a', { class: 'chip tag-link', href: '#/connections' }, LF.iconEl('network', 13), 'Connections'),
-      ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)),
-      h('button', { class: 'chip chip-add', html: LF.icon('plus', 14), title: 'New tag', 'aria-label': 'New tag', onclick: () => LF.Tags.create() }));
+      ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)));
+    const addTag = h('div', { class: 'chip-row' }, h('button', { class: 'chip chip-add', title: 'New tag', 'aria-label': 'New tag', onclick: () => LF.Tags.create() }, LF.iconEl('plus', 14), 'New tag'));
     search.addEventListener('input', () => { query = search.value; clear.hidden = !query; fill(); });
     const sortSel = LF.select(sort, [['name', 'Name'], ['birthday', 'Next birthday'], ['recent', 'Recently added']], { class: 'mini-select', 'aria-label': 'Sort', onchange: e => { sort = e.target.value; fill(); } });
     const top = h('div', { class: 'list-top' },
       h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
-      h('div', { class: 'search-wrap' }, search, clear), chips);
+      h('div', { class: 'search-wrap' }, search, clear), chips, addTag);
     pane.append(top, rows, strip);
     fill();
     // The strip starts below the fixed top of the list.
@@ -263,7 +263,7 @@ LF.People = (function () {
         h('button', { class: 'icon-btn' + (c.favourite ? ' on' : ''), html: LF.icon('star'), title: 'Favourite', 'aria-label': 'Favourite', onclick: () => { c.favourite = !c.favourite; LF.Store.put('contacts', c); } }),
         h('button', { class: 'text-btn', text: 'Edit', onclick: () => edit(c) })),
       h('div', { class: 'hero' },
-        LF.avatar(c, 96),
+        c.photo ? h('button', { class: 'photo-open', 'aria-label': 'Show photo', onclick: () => showPhoto(c) }, LF.avatar(c, 96)) : LF.avatar(c, 96),
         h('h2', { class: 'hero-name', text: name(c) }),
         c.nickname && (c.first || c.last) ? h('div', { class: 'muted', text: '"' + c.nickname + '"' }) : null,
         c.title || c.company ? h('div', { class: 'muted', text: [c.title, c.company].filter(Boolean).join(' at ') }) : null,
@@ -279,6 +279,38 @@ LF.People = (function () {
       ahead.length ? h('section', { class: 'block' }, h('h3', { text: 'Coming up together' }), evList(ahead)) : null,
       past.length ? h('section', { class: 'block' }, h('h3', { text: 'Last time' }), evList(past)) : null,
       c.notes ? h('section', { class: 'block' }, h('h3', { text: 'Notes' }), h('div', { class: 'card notes', text: c.notes })) : null].filter(Boolean));
+  }
+
+  // The photo filling the screen, with Save; tap outside or Close to leave.
+  function showPhoto(c) {
+    const file = () => {
+      const [head, data] = c.photo.split(',');
+      const type = (/data:([^;]+)/.exec(head) || [])[1] || 'image/jpeg';
+      const bytes = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
+      return new File([bytes], (name(c).replace(/[^\w\- ]+/g, '').trim() || 'photo') + '.' + (type.split('/')[1] || 'jpg').replace('jpeg', 'jpg'), { type });
+    };
+    const save = async () => {
+      const f = file();
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') LF.toastError('Could not save: ' + e.message); }
+        return;
+      }
+      const a = h('a', { href: URL.createObjectURL(f), download: f.name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    const box = h('div', { class: 'photo-view', role: 'dialog', 'aria-label': name(c), onclick: e => { if (e.target === box) close(); } },
+      h('div', { class: 'photo-bar' },
+        h('button', { class: 'text-btn', text: 'Close', onclick: close }),
+        h('span', { class: 'grow', text: name(c) }),
+        h('button', { class: 'text-btn', onclick: save }, LF.iconEl('share', 18), 'Save')),
+      h('img', { src: c.photo, alt: name(c) }));
+    document.addEventListener('keydown', key);
+    document.body.append(box);
   }
 
   function birthdayText(b) {
