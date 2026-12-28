@@ -39,7 +39,7 @@ LF.App = (function () {
     drawSync();
 
     try { await LF.File.load(); } catch (err) { console.error(err); }
-    try { await LF.Sync.load(); }
+    try { if (!await LF.Sync.load()) await LF.Sync.detect(); else LF.Sync.sync(); }
     catch (err) { console.error(err); }
   }
 
@@ -226,13 +226,19 @@ LF.App = (function () {
     }), h('button', { type: 'button', class: 'add-line', onclick: () => { LF.Store.putCalendar({ id: LF.uid(), name: 'New calendar', colour: LF.PALETTE[LF.Store.calendars().length % LF.PALETTE.length] }); drawCals(); } }, LF.iconEl('plus', 16), 'Add calendar'));
     drawCals();
 
+    const addr = LF.input(LF.Sync.address() || '', { placeholder: 'your-pi.your-network.ts.net', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' });
     const syncBox = h('div', { class: 'sync-box' });
     const drawSyncBox = () => {
       const linked = LF.Sync.linked();
-      syncBox.replaceChildren(...[
-        h('p', { class: 'field-hint', text: linked ? 'Syncing with the Life server at ' + LF.Sync.address() + '. ' + $('sync-text').textContent + '.' : 'Not syncing. Open Life from your Life server\u2019s address and it syncs by itself; this copy keeps its data on this device only.' }),
+      syncBox.replaceChildren(
+        h('p', { class: 'field-hint', text: linked ? 'Linked to ' + (LF.Sync.address() || 'the server this page came from') + '. ' + $('sync-text').textContent + '.' : 'A Life server keeps one shared copy, on your own Raspberry Pi or computer, so your phone and laptop both read and change the same data. This device keeps working offline and catches up later.' }),
         linked ? h('div', { class: 'confirm-row left' },
-          h('button', { type: 'button', class: 'pill-btn', text: 'Sync now', onclick: async () => { await LF.Sync.sync(); drawSyncBox(); } })) : null].filter(Boolean));
+          h('button', { type: 'button', class: 'pill-btn', text: 'Sync now', onclick: async () => { await LF.Sync.sync(); drawSyncBox(); } }),
+          h('button', { type: 'button', class: 'pill-btn ghost', text: 'Unlink', onclick: async () => { await LF.Sync.disconnect(); drawSyncBox(); LF.toast('This device keeps its copy and stops syncing'); } }))
+          : h('form', { class: 'inline-form', onsubmit: async e => {
+            e.preventDefault();
+            try { await LF.Sync.connect(addr.value); drawSyncBox(); } catch (err) { LF.toastError(err.message); }
+          } }, addr, h('button', { class: 'pill-btn', text: 'Connect' })));
     };
     drawSyncBox();
 

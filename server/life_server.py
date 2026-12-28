@@ -106,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.host() not in self.server.hosts:
             return False
         own = (self.headers.get('Host') or '').lower()
-        return origin is None or origin in ('https://' + own, 'http://' + own)
+        return origin is None or origin in self.server.apps or origin in ('https://' + own, 'http://' + own)
 
     def do_OPTIONS(self):
         if not self.allowed():
@@ -214,6 +214,7 @@ def main():
     server = ThreadingHTTPServer(('127.0.0.1', config['port']), Handler)
     server.daemon_threads = True
     server.store = Store(config['data'])
+    server.apps = set(config.get('apps', []))
     server.hosts = {h.lower() for h in config.get('hosts', [])} | {'localhost', '127.0.0.1'}
     server.serve_app = bool(config.get('serve_app', True))
     server.prefix = config.get('path', '').strip('/')

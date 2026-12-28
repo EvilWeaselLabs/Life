@@ -94,10 +94,11 @@ LF.Today = (function () {
   function welcome() {
     return h('section', { class: 'welcome card' },
       h('h2', { text: 'Welcome to Life' }),
-      h('p', { class: 'muted', text: 'People, dates and gifts in one place, so you can see the year ahead and the years behind. Opened from your Life server, it syncs by itself.' }),
+      h('p', { class: 'muted', text: 'People, dates and gifts in one place, so you can see the year ahead and the years behind. Everything stays on this device unless you connect your own Life server.' }),
       h('div', { class: 'welcome-actions' },
         h('button', { class: 'pill-btn', text: 'Add a person', onclick: () => LF.People.edit(null) }),
         h('button', { class: 'pill-btn ghost', text: 'Import contacts (.vcf)', onclick: () => LF.App.importVCard() }),
+        h('button', { class: 'pill-btn ghost', text: 'Connect a Life server', onclick: () => LF.App.settings('sync') }),
         h('button', { class: 'pill-btn ghost', text: 'Restore a backup', onclick: () => LF.App.importJSON() }),
         h('button', { class: 'text-btn', text: 'Try it with made-up example data', onclick: () => LF.Sample.load() })));
   }

@@ -3,5 +3,6 @@
   "data": "~/LifeData",
   "serve_app": true,
   "path": "",
+  "apps": ["https://your-app.example.com"],
   "hosts": ["your-pi.your-network.ts.net"]
 }

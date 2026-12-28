@@ -20,8 +20,12 @@ LF.Sync = (function () {
     for (const fn of listeners) fn(state, detail);
   }
 
-  // The folder this page was served from, where a Life server answers at 'data'.
-  const here = () => new URL('.', location.href).href.replace(/\/+$/, '');
+  // 'my-pi.tailnet.ts.net' becomes 'https://my-pi.tailnet.ts.net'; '' means the server that serves this page.
+  function normalise(addr) {
+    let a = String(addr || '').trim().replace(/\/+$/, '');
+    if (a && !/^https?:\/\//i.test(a)) a = 'https://' + a;
+    return a;
+  }
 
   async function request(method, body) {
     const stop = new AbortController();
@@ -44,28 +48,49 @@ LF.Sync = (function () {
     }
   }
 
-  // Syncs with the Life server that served this page; a page opened offline uses the link saved last time.
   async function load() {
-    if (!/^https?:$/.test(location.protocol)) return false;
     const link = await LF.Store.getKV(LINK);
-    if (link && link.base === here()) {
-      base = link.base;
-      rev = link.rev || 0;
-      start();
-      sync();
-      return true;
-    }
+    if (link && typeof link.base === 'string') { base = link.base; rev = link.rev || 0; }
+    if (base == null) return false;
+    start();
+    return true;
+  }
+
+  // A page served by a Life server finds it without being told.
+  async function detect() {
+    if (base != null || !/^https?:$/.test(location.protocol)) return false;
     try {
       const res = await fetch('data', { cache: 'no-store', credentials: 'omit' });
       const json = res.ok ? await res.json() : null;
       if (!json || typeof json.rev !== 'number') return false;
     } catch (e) { return false; }
-    base = here();
+    await connect(new URL('.', location.href).href, true);
+    return true;
+  }
+
+  async function connect(addr, quiet) {
+    const prev = base;
+    base = normalise(addr);
     rev = 0;
+    try {
+      const { json } = await request('GET');
+      if (typeof json.rev !== 'number') throw new Error('That address is not a Life server');
+    } catch (err) {
+      base = prev;
+      throw err;
+    }
     await LF.Store.setKV(LINK, { base, rev });
     start();
     await sync();
-    return true;
+    if (!quiet) LF.toast('Connected to the Life server');
+  }
+
+  async function disconnect() {
+    base = null;
+    rev = 0;
+    clearInterval(timer);
+    await LF.Store.setKV(LINK, null);
+    set('off');
   }
 
   function start() {
@@ -118,7 +143,7 @@ LF.Sync = (function () {
   window.addEventListener('online', () => sync());
 
   return {
-    load, sync, soon,
+    load, detect, connect, disconnect, sync, soon,
     on: fn => listeners.push(fn),
     state: () => state,
     detail: () => detail,
