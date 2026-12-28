@@ -425,6 +425,8 @@ a.info-line .info-value { color: var(--accent); }
   .view.people.has-detail .people-detail { display: block; }
   .letter-strip { left: auto; right: calc(var(--safe-r) + 1px); top: calc(var(--top-h) + 8px); bottom: calc(var(--tab-h) + 8px); }
   .people-list { padding-right: calc(var(--safe-r) + 24px); }
+  #main.people:not(.has-detail) { min-height: 0; }
+  .view.people:not(.has-detail) .people-list { height: calc(100dvh - var(--top-h) - var(--tab-h)); overflow-y: auto; overscroll-behavior: contain; }
   .quick-row { gap: 6px; flex-wrap: nowrap; }
   .quick { flex: 1 1 0; width: auto; max-width: 68px; min-width: 0; font-size: 11px; padding: 9px 2px 7px; }
   .back-btn { visibility: visible; margin-left: -8px; }
