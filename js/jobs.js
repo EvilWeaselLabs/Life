@@ -77,6 +77,18 @@ LF.Jobs = (function () {
     rest.forEach((j, i) => { if (j.order !== i * 1000) LF.Store.put('jobs', Object.assign({}, j, { order: i * 1000 })); });
   }
 
+  // An order for a new job at a place in a group, renumbering the group when there is no room.
+  function orderAt(group, n) {
+    const prev = group[n - 1], next = group[n];
+    if (!prev && !next) return 0;
+    if (!prev) return rank(next) - 1000;
+    if (!next) return rank(prev) + 1000;
+    const o = (rank(prev) + rank(next)) / 2;
+    if (o > rank(prev) && o < rank(next)) return o;
+    group.forEach((j, i) => { if (j.order !== i * 1000) LF.Store.put('jobs', Object.assign({}, j, { order: i * 1000 })); });
+    return n * 1000 - 500;
+  }
+
   function moveList(from, to) {
     const names = lists();
     names.splice(to, 0, names.splice(from, 1)[0]);
@@ -149,10 +161,10 @@ LF.Jobs = (function () {
       return h('div', { class: 'job-list' + (shown ? ' open' : '') },
         h('button', { class: 'job-list-head', 'aria-expanded': String(shown), onclick: () => { shown ? openLists.delete(name) : openLists.add(name); render(main); } },
           LF.iconEl('next', 16, 'job-list-arrow'), h('span', { class: 'grow', text: name }), h('span', { class: 'muted', text: String(items.length) })),
-        shown ? LF.sortable(h('div', { class: 'job-list-body' }, items.map(j => row(j, today, true)),
+        shown ? LF.spread(LF.sortable(h('div', { class: 'job-list-body' }, items.map(j => row(j, today, true)),
           h('div', { class: 'job-list-tools' },
             h('button', { class: 'text-btn', onclick: () => edit(null, { list: name }) }, LF.iconEl('plus', 16), 'Add'),
-            h('button', { class: 'text-btn', text: 'Rename', onclick: () => renameList(name) }))), { item: '.job-row', drop: (a, b) => moveJob(items, a, b) }) : null);
+            h('button', { class: 'text-btn', text: 'Rename', onclick: () => renameList(name) }))), { item: '.job-row', drop: (a, b) => moveJob(items, a, b) }), { item: '.job-row', add: n => edit(null, { list: name, order: orderAt(items, n) }) }) : null);
     };
     const folders = lists().map(folder).filter(Boolean);
     main.replaceChildren(h('div', { class: 'page' },
@@ -167,7 +179,7 @@ LF.Jobs = (function () {
             h('button', { class: 'text-btn', text: 'New list', onclick: newList }),
             h('button', { class: 'icon-btn small', html: LF.icon('plus', 18), title: 'Add a job without a date', 'aria-label': 'Add a job without a date', onclick: () => edit(null, { date: '' }) }))),
         todo.length || folders.length ? null : h('p', { class: 'muted pad-s', text: 'Jobs without a date, for ideas to act on some day, and lists to group jobs in. Give one a date to schedule it too.' }),
-        todo.length ? LF.sortable(h('div', { class: 'card' }, todo.map(j => row(j, today, true))), { item: '.job-row', drop: (a, b) => moveJob(todo, a, b) }) : null,
+        todo.length ? LF.spread(LF.sortable(h('div', { class: 'card' }, todo.map(j => row(j, today, true))), { item: '.job-row', drop: (a, b) => moveJob(todo, a, b) }), { item: '.job-row', add: n => edit(null, { date: '', order: orderAt(todo, n) }) }) : null,
         folders.length ? LF.sortable(h('div', { class: 'card job-lists' }, folders), { item: '.job-list', handle: '.job-list-head', drop: moveList }) : null),
       past.length ? h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'History' }),

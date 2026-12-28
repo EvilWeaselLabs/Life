@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.39';
+LF.VERSION = '1.40';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -478,7 +478,9 @@ LF.sortable = function (box, opts) {
   box.addEventListener('click', e => { if (skipClick) { e.preventDefault(); e.stopPropagation(); skipClick = false; } }, true);
   // Touch: a drag starts after holding still; moving first scrolls as usual.
   box.addEventListener('touchstart', e => {
-    const el = e.touches.length === 1 && grab(e.target);
+    // A second finger is a different gesture, so a pending hold is dropped.
+    if (e.touches.length !== 1) { if (!drag) { clearTimeout(timer); start = null; } return; }
+    const el = grab(e.target);
     if (!el) return;
     start = { el, x: e.touches[0].clientX, y: e.touches[0].clientY };
     timer = setTimeout(begin, 350);
@@ -491,6 +493,50 @@ LF.sortable = function (box, opts) {
   const tend = e => { if (end() && e.cancelable) e.preventDefault(); };
   box.addEventListener('touchend', tend);
   box.addEventListener('touchcancel', tend);
+  return box;
+};
+
+// Two fingers pulled apart over a container's items open a gap there; letting go once it is wide enough calls add(index).
+LF.spread = function (box, opts) {
+  const READY = 44, MOST = 64;
+  const items = () => [...box.children].filter(el => el.matches(opts.item));
+  const ys = e => [e.touches[0].clientY, e.touches[1].clientY];
+  let s = null;
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2 || s) return;
+    const [a, b] = ys(e), mid = (a + b) / 2, list = items();
+    if (!list.length) return;
+    const n = list.filter(el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 < mid; }).length;
+    const gap = LF.h('div', { class: 'spread-gap' }, LF.h('span', { text: 'Pull apart to add' }));
+    if (list[n]) list[n].before(gap); else list[list.length - 1].after(gap);
+    s = { n, d0: Math.abs(a - b), gap, ready: false };
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!s || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = ys(e);
+    const size = Math.max(0, Math.min(MOST, Math.abs(a - b) - s.d0));
+    s.gap.style.height = size + 'px';
+    const ready = size >= READY;
+    if (ready !== s.ready) {
+      s.ready = ready;
+      s.gap.classList.toggle('ready', ready);
+      s.gap.firstChild.textContent = ready ? 'Let go to add a job' : 'Pull apart to add';
+      if (ready) LF.haptic();
+    }
+  }, { passive: false });
+  // Lifting either finger ends it; a cancelled touch never adds.
+  const end = e => {
+    if (!s || e.touches.length > 1) return;
+    const done = s;
+    s = null;
+    if (done.ready && e.type === 'touchend') { done.gap.remove(); opts.add(done.n); return; }
+    done.gap.style.transition = 'height .15s';
+    done.gap.style.height = '0px';
+    setTimeout(() => done.gap.remove(), 160);
+  };
+  box.addEventListener('touchend', end);
+  box.addEventListener('touchcancel', end);
   return box;
 };
 

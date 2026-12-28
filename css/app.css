@@ -396,6 +396,8 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .job-lists, .job-list-body, .view.jobs .block > .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .sorting { cursor: grabbing; position: relative; }
 .card.sorting { overflow: visible; }
+.spread-gap { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.spread-gap.ready { color: var(--accent); font-weight: 600; }
 .dragging { position: relative; z-index: 2; background: var(--card2); box-shadow: 0 12px 28px rgba(0, 0, 0, .5); border-radius: 10px; will-change: transform; }
 .sorting .dragging, .sorting .dragging * { cursor: grabbing; }
 .tab-count { position: absolute; top: 0; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #111; font-size: 10px; line-height: 16px; text-align: center; }
