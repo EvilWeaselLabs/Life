@@ -16,6 +16,7 @@ LF.Connections = (function () {
   // Nodes and edges from every contact's connections; a name not in Life becomes a node of its own.
   function graph() {
     const nodes = new Map(), edges = new Map();
+    for (const id of extra) { const c = LF.Store.get('contacts', id); if (c) nodes.set(id, { id, c, name: LF.People.name(c) }); }
     const node = (id, c, name) => { if (!nodes.has(id)) nodes.set(id, { id, c, name: c ? LF.People.name(c) : name }); return nodes.get(id); };
     for (const c of LF.Store.all('contacts')) {
       for (const r of c.relations || []) {
@@ -25,7 +26,9 @@ LF.Connections = (function () {
         const a = node(c.id, c), b = other ? node(other.id, other) : node('n:' + c.id + ':' + r.name, null, r.name);
         const key = [a.id, b.id].sort().join('|');
         const e = edges.get(key) || { a: a.id, b: b.id, labels: [] };
-        if (r.label && !e.labels.includes(r.label)) e.labels.push(r.label);
+        const k = kind(r.label);
+        if (k === 'child' || k === 'parent') { e.parent = k === 'child' ? a.id : b.id; e.parentText = phrase(r.label, k === 'child'); }
+        else if (r.label && !e.labels.includes(r.label)) e.labels.push(r.label);
         edges.set(key, e);
       }
     }
@@ -89,6 +92,10 @@ LF.Connections = (function () {
       const a = pos.get(e.a), b = pos.get(e.b);
       root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line' }));
       if (e.labels.length) root.append(svg('text', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 4, class: 'conn-label' }, e.labels.join(' / ')));
+      if (e.parent) {
+        const p = pos.get(e.parent), q = e.parent === e.a ? b : a, d = Math.max(1, Math.hypot(q.x - p.x, q.y - p.y)), t = Math.min(0.5, Math.max(0.3, (R + 34) / d));
+        root.append(svg('text', { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t + 4, class: 'conn-label' }, e.parentText));
+      }
     }
     for (const x of grp.nodes) {
       const p = pos.get(x.id);
@@ -96,19 +103,75 @@ LF.Connections = (function () {
       const clip = 'clip-' + x.id.replace(/[^\w-]/g, '_');
       const parts = (x.name || '?').trim().split(/\s+/);
       const initials = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
-      const g = svg('g', { class: 'conn-node' + (x.c ? '' : ' outside') + (focus && x.id === focus ? ' focus' : '') + (x.c && x.c.me ? ' me' : '') },
+      const g = svg('g', { class: 'conn-node' + (x.c ? '' : ' outside') + (focus && x.id === focus ? ' focus' : '') + (x.c && x.c.me ? ' me' : '') + (x.id === picked ? ' picked' : '') },
         svg('circle', { cx: p.x, cy: p.y, r: R, class: 'conn-back' }),
         svg('circle', { cx: p.x, cy: p.y, r: R, style: x.c ? 'fill:' + colour + '33;stroke:' + colour : null }),
         x.c && x.c.photo ? [svg('clipPath', { id: clip }, svg('circle', { cx: p.x, cy: p.y, r: R })), svg('image', { href: x.c.photo, x: p.x - R, y: p.y - R, width: R * 2, height: R * 2, 'clip-path': 'url(#' + clip + ')', preserveAspectRatio: 'xMidYMid slice' })]
           : svg('text', { x: p.x, y: p.y + 5, class: 'conn-initials', style: x.c ? 'fill:' + colour : null }, initials),
         svg('text', { x: p.x, y: p.y + R + 16, class: 'conn-name' }, x.c && x.c.me ? 'Me' : (x.c ? LF.People.shortName(x.c) : x.name)));
-      root.append(x.c ? svg('a', { href: '#/people/' + x.c.id }, g) : g);
+      if (editing && x.c) { g.addEventListener('click', () => tap(x.c.id)); g.style.cursor = 'pointer'; root.append(g); }
+      else root.append(x.c ? svg('a', { href: '#/people/' + x.c.id }, g) : g);
     }
     return root;
   }
 
   // The links the last Guess missing links added, for Undo.
   let lastFill = null;
+  // Edit: tap two people to connect them; extra holds people added to the diagram for this.
+  let editing = false, picked = null;
+  const extra = new Set();
+
+  function tap(id) {
+    if (!picked) { picked = id; LF.App.redraw(); return; }
+    if (picked === id) { picked = null; LF.App.redraw(); return; }
+    const a = picked;
+    picked = null;
+    LF.App.redraw();
+    connect(a, id);
+  }
+
+  // Chooses how two people are related; saved on the first, as 'first is ... second'.
+  function connect(a, b) {
+    const A = LF.Store.get('contacts', a), B = LF.Store.get('contacts', b);
+    if (!A || !B) return;
+    const nameA = LF.People.shortName(A), nameB = LF.People.shortName(B);
+    const current = [].concat((A.relations || []).filter(r => r.contactId === b).map(r => phrase(r.label, true)),
+      (B.relations || []).filter(r => r.contactId === a).map(r => phrase(r.label, false)));
+    const custom = LF.input('', { placeholder: 'Something else, such as Godparent of' });
+    const without = c => (c.relations || []).filter(r => r.contactId !== (c.id === a ? b : a));
+    const save = label => {
+      label = (label || '').trim();
+      if (!label) { LF.toastError('Choose how they are related'); return; }
+      const before = JSON.parse(JSON.stringify(A));
+      if (without(B).length !== (B.relations || []).length) LF.Store.put('contacts', Object.assign({}, B, { relations: without(B) }));
+      LF.Store.put('contacts', Object.assign({}, A, { relations: without(A).concat({ label, contactId: b }) }));
+      sheet.close();
+      LF.toast(nameA + ' is ' + phrase(label, true).toLowerCase() + ' ' + nameB);
+      setTimeout(() => suggest(before), 250);
+    };
+    const opt = l => h('button', { type: 'button', class: 'pill-btn ghost', text: l, onclick: () => save(l) });
+    const sheet = LF.sheet.open({
+      title: nameA + ' and ' + nameB,
+      body: h('div', { class: 'form' },
+        current.length ? h('p', { class: 'muted', text: 'Now: ' + nameA + ' is ' + current.join(', ').toLowerCase() + ' ' + nameB + '.' }) : null,
+        h('p', { text: nameA + ' is ...' }),
+        h('div', { class: 'conn-choices' }, ['Parent of', 'Child of', 'Partner', 'Sibling', 'Friend', 'Colleague'].map(opt)),
+        h('div', { class: 'conn-custom' }, custom, h('button', { type: 'button', class: 'pill-btn', text: 'Save', onclick: () => save(custom.value) })),
+        current.length ? h('button', { type: 'button', class: 'danger-btn', text: 'Remove the connection', onclick: () => {
+          if (without(A).length !== (A.relations || []).length) LF.Store.put('contacts', Object.assign({}, A, { relations: without(A) }));
+          if (without(B).length !== (B.relations || []).length) LF.Store.put('contacts', Object.assign({}, B, { relations: without(B) }));
+          sheet.close();
+          LF.toast('Connection removed');
+        } }) : null)
+    });
+  }
+
+  function toggleEdit() {
+    editing = !editing;
+    picked = null;
+    if (!editing) extra.clear();
+    LF.App.redraw();
+  }
 
   // Adds one link and returns it, or null when the two are already linked.
   function link(s) {
@@ -140,17 +203,34 @@ LF.Connections = (function () {
     LF.toast('Undone');
   }
 
+  // A search to bring someone into the diagram while editing.
+  function adder() {
+    const pick = LF.People.picker([], true, id => {
+      extra.add(id);
+      picked = picked || id;
+      LF.App.redraw();
+    });
+    pick.classList.add('conn-adder');
+    pick.querySelector('input').placeholder = 'Add someone to the diagram';
+    return pick;
+  }
+
   function render(main, focusId) {
     main.className = 'view connections';
     const all = groups(graph());
-    const shown = focusId ? all.filter(grp => grp.nodes.some(n => n.id === focusId)) : all;
+    const added = grp => grp.nodes.length === 1 && extra.has(grp.nodes[0].id);
+    const shown = (focusId ? all.filter(grp => grp.nodes.some(n => n.id === focusId || extra.has(n.id))) : all).sort((x, y) => added(y) - added(x));
     const focus = focusId ? LF.Store.get('contacts', focusId) : null;
     main.replaceChildren(h('div', { class: 'page' },
       h('div', { class: 'page-top' },
         h('div', { class: 'list-head' },
           h('button', { class: 'icon-btn', html: LF.icon('back'), title: 'Back', 'aria-label': 'Back', onclick: () => LF.App.back(focus ? '#/people/' + focus.id : '#/people') }),
           h('h1', { text: focus ? LF.People.name(focus) : 'Connections' }),
-          focus ? h('a', { class: 'text-btn', href: '#/connections', text: 'Everyone' }) : null),
+          focus ? h('a', { class: 'text-btn', href: '#/connections', text: 'Everyone' }) : null,
+          h('button', { class: 'text-btn' + (editing ? ' strong' : ''), text: editing ? 'Done' : 'Edit', onclick: toggleEdit })),
+        editing ? h('div', { class: 'conn-edit' },
+          h('p', { class: 'muted', text: picked ? 'Now tap who ' + LF.People.shortName(LF.Store.get('contacts', picked)) + ' is connected to, or tap them again to let go.' : 'Tap one person, then another, to connect them or change how they are connected.' }),
+          adder()) : null,
         h('div', { class: 'conn-tools' },
           h('button', { class: 'pill-btn ghost', onclick: fillAll }, LF.iconEl('network', 16), 'Guess missing links'),
           lastFill ? h('span', { class: 'grow muted', text: lastFill.length === 1 ? 'Added 1 family link' : 'Added ' + lastFill.length + ' family links' }) : null,
@@ -168,13 +248,35 @@ LF.Connections = (function () {
 
   // 'parent', 'child', 'sibling' or 'partner' for family labels, else null; step and half count, grand and in-law do not.
   function kind(label) {
-    const l = (label || '').toLowerCase().trim().replace(/^(step|half)[- ]?/, '');
+    let l = (label || '').toLowerCase().trim();
     if (/in[- ]?law/.test(l)) return null;
-    if (/^(child|children|son|daughter|kid)s?\b/.test(l)) return 'child';
-    if (/^(parent|mother|father|mum|mom|mam|dad|mummy|daddy)s?\b/.test(l)) return 'parent';
-    if (/^(sibling|brother|sister|sis|bro)s?\b/.test(l)) return 'sibling';
-    if (/^(partner|wife|husband|spouse|girlfriend|boyfriend|fianc)/.test(l)) return 'partner';
-    return null;
+    // 'Parent of' means the other person is my child.
+    const of = /\s+of$/.test(l);
+    l = l.replace(/\s+of$/, '').replace(/^(step|half)[- ]?/, '');
+    let k = null;
+    if (/^(child|children|son|daughter|kid)s?\b/.test(l)) k = 'child';
+    else if (/^(parent|mother|father|mum|mom|mam|dad|mummy|daddy)s?\b/.test(l)) k = 'parent';
+    else if (/^(sibling|brother|sister|sis|bro)s?\b/.test(l)) k = 'sibling';
+    else if (/^(partner|wife|husband|spouse|girlfriend|boyfriend|fianc)/.test(l)) k = 'partner';
+    return of && k ? INV[k] : k;
+  }
+  const INV = { parent: 'child', child: 'parent', sibling: 'sibling', partner: 'partner' };
+
+  // How a connection reads on a page, as 'this person is ... the other':
+  // mine for the page of the person it is saved on, else for the other person's page.
+  function phrase(label, mine) {
+    const k = kind(label);
+    const l = (label || '').trim();
+    if (!k) return mine ? l || 'Related' : !l ? 'Connected to' : /\sof$/i.test(l) ? l : l + ' of';
+    const pre = (l.match(/^(step|half)[- ]?/i) || [])[1];
+    const word = (pre ? pre.toLowerCase() + (pre.toLowerCase() === 'half' ? '-' : '') : '') + (mine ? INV[k] : k);
+    return word[0].toUpperCase() + word.slice(1) + ' of';
+  }
+
+  // The label to show in the editor: parent and child as Parent of and Child of.
+  function editLabel(label) {
+    const k = kind(label);
+    return (k === 'child' || k === 'parent') && !/\sof$/i.test((label || '').trim()) ? phrase(label, true) : label;
   }
 
   const linked = (a, b) => [a, b].some((x, i) => {
@@ -209,7 +311,7 @@ LF.Connections = (function () {
       if (child === p || pairs.has(pk(child, p))) return false;
       pairs.add(pk(child, p));
       of(P, child).add(p);
-      out.push({ owner: p, label: 'Child', other: child, text: name(p) + ' is ' + name(child) + '\u2019s parent' });
+      out.push({ owner: p, label: 'Parent of', other: child, text: name(p) + ' is ' + name(child) + '\u2019s parent' });
       return true;
     };
     const sibling = (a, b) => {
@@ -264,5 +366,5 @@ LF.Connections = (function () {
     });
   }
 
-  return { render, incoming, suggest };
+  return { render, incoming, suggest, phrase, editLabel };
 })();

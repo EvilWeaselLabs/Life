@@ -323,7 +323,7 @@ LF.App = (function () {
     else location.hash = fallback;
   }
 
-  return { start, settings, importVCard, importJSON, exportJSON, back };
+  return { start, settings, importVCard, importJSON, exportJSON, back, redraw: queueDraw };
 })();
 
 LF.App.start();

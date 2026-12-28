@@ -10,7 +10,7 @@ LF.People = (function () {
     addresses: ['Home', 'Work', 'Other'],
     links: ['Website', 'Instagram', 'LinkedIn', 'Other'],
     dates: ['Anniversary', 'Name day', 'Memorial', 'Other'],
-    relations: ['Partner', 'Child', 'Parent', 'Sibling', 'Friend', 'Colleague', 'Other']
+    relations: ['Partner', 'Parent of', 'Child of', 'Sibling', 'Friend', 'Colleague', 'Other']
   };
   let query = '';
   let tag = '';
@@ -248,10 +248,10 @@ LF.People = (function () {
     for (const x of c.dates || []) if (x.date) line('heart', x.label || 'Date', birthdayText(x.date));
     for (const r of c.relations || []) {
       const other = r.contactId ? LF.Store.get('contacts', r.contactId) : null;
-      if (other) line('people', r.label || 'Related', name(other), '#/people/' + other.id);
-      else if (r.name) line('people', r.label || 'Related', r.name);
+      if (other) line('people', LF.Connections.phrase(r.label, true), name(other), '#/people/' + other.id);
+      else if (r.name) line('people', LF.Connections.phrase(r.label, true), r.name);
     }
-    for (const x of LF.Connections.incoming(c)) if (!(c.relations || []).some(r => r.contactId === x.other.id)) line('people', x.label ? x.label + ' of' : 'Connected to', name(x.other), '#/people/' + x.other.id);
+    for (const x of LF.Connections.incoming(c)) if (!(c.relations || []).some(r => r.contactId === x.other.id)) line('people', LF.Connections.phrase(x.label, false), name(x.other), '#/people/' + x.other.id);
     if ((c.relations || []).length || LF.Connections.incoming(c).length) line('network', 'Connections', 'See the diagram', '#/connections/' + c.id);
     if (c.howMet) line('star', 'How we met', c.howMet);
 
@@ -330,7 +330,7 @@ LF.People = (function () {
     const box = h('div', { class: 'multi' });
     const list = h('div');
     const addRow = (it, focus) => {
-      const labelSel = h('input', { type: 'text', class: 'multi-label', value: it.label || LABELS[key][0], list: 'labels-' + key, 'aria-label': 'Label' });
+      const labelSel = h('input', { type: 'text', class: 'multi-label', value: (key === 'relations' ? LF.Connections.editLabel(it.label) : it.label) || LABELS[key][0], list: 'labels-' + key, 'aria-label': 'Label' });
       let valueEl;
       if (key === 'dates') valueEl = dateInput(it.date || '');
       else if (key === 'relations') valueEl = relationInput(it);
@@ -504,7 +504,8 @@ LF.People = (function () {
   }
 
   // Picks people for an event or a gift: chips of the chosen plus a search box.
-  function picker(ids, single) {
+  // onpick(id) runs after each pick.
+  function picker(ids, single, onpick) {
     let chosen = [...(ids || [])];
     const box = h('div', { class: 'picker' });
     const chipsEl = h('div', { class: 'chips' });
@@ -521,6 +522,7 @@ LF.People = (function () {
       search.value = '';
       results.replaceChildren();
       draw();
+      if (onpick) onpick(id);
     };
     const find = () => {
       const q = LF.fold(search.value).trim();
