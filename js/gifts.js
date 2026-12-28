@@ -142,7 +142,7 @@ LF.Gifts = (function () {
     const key = 'gifts:' + (g ? g.id : 'new');
     const draft = LF.drafts.get(key);
     const rec = draft || (g ? Object.assign({}, g) : Object.assign({ status: 'idea' }, preset || {}));
-    const people = LF.People.picker(ids(rec));
+    const people = LF.People.picker(ids(rec), false, null, { open: id => { sheet.close('dismiss'); location.hash = '#/people/' + id; } });
     const ev = rec.eventId ? LF.Store.get('events', rec.eventId) : null;
     const eventBox = rec.eventId ? h('div', { class: 'linked-event' }, LF.iconEl('calendar', 18), h('span', { class: 'grow', text: (ev ? ev.title : rec.occasion || 'Event') + (rec.year ? ' ' + rec.year : '') }),
       h('button', { type: 'button', class: 'text-btn', text: 'Unlink', onclick: () => { delete rec.eventId; eventBox.remove(); } })) : null;

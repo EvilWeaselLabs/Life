@@ -145,7 +145,7 @@ LF.Events = (function () {
       remind: LF.leadPicker(leadsOf(rec)),
       notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Notes' })
     };
-    const people = LF.People.picker(rec.people);
+    const people = LF.People.picker(rec.people, false, null, { open: id => { sheet.close('dismiss'); location.hash = '#/people/' + id; } });
     const untilField = LF.field('Until', f.until, 'Leave empty to repeat for ever');
     const times = [f.startTime, f.endTime];
     const sync = () => {
