@@ -461,6 +461,9 @@ LF.People = (function () {
         // Only one contact is Me.
         if (saved.me) for (const o of LF.Store.all('contacts')) if (o.me && o.id !== saved.id) { delete o.me; LF.Store.put('contacts', o); }
         if (isNew) location.hash = '#/people/' + saved.id;
+        const before = (c && c.relations || []).map(r => r.contactId + '|' + r.label);
+        const added = (saved.relations || []).filter(r => r.contactId && !before.includes(r.contactId + '|' + r.label));
+        if (added.length) setTimeout(() => LF.Connections.suggest(saved, added), 250);
       }
     });
   }

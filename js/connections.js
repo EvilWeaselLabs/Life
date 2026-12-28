@@ -129,5 +129,82 @@ LF.Connections = (function () {
     return out;
   }
 
-  return { render, incoming };
+  // 'parent', 'child' or 'sibling' for family labels, else null.
+  function kind(label) {
+    const l = (label || '').toLowerCase();
+    if (/child|son|daughter/.test(l)) return 'child';
+    if (/parent|mother|father|mum|mom|dad/.test(l)) return 'parent';
+    if (/sibling|brother|sister/.test(l)) return 'sibling';
+    return null;
+  }
+  const FLIP = { parent: 'child', child: 'parent', sibling: 'sibling' };
+
+  // Ids of c's parents, children or siblings, from both people's connections.
+  function family(c, want) {
+    const out = new Set();
+    for (const r of c.relations || []) if (r.contactId && kind(r.label) === want) out.add(r.contactId);
+    for (const x of incoming(c)) { const k = kind(x.label); if (k && FLIP[k] === want) out.add(x.other.id); }
+    out.delete(c.id);
+    return [...out].filter(id => LF.Store.get('contacts', id));
+  }
+
+  const linked = (a, b) => [a, b].some((x, i) => {
+    const c = LF.Store.get('contacts', x);
+    return c && (c.relations || []).some(r => r.contactId === [a, b][1 - i]);
+  });
+
+  // Family links that follow from the connections just added to c: shared parents, and siblings of siblings.
+  function suggestions(c, added) {
+    const out = [], seen = new Set();
+    const name = id => LF.People.name(LF.Store.get('contacts', id));
+    // owner gets { label, contactId: other }.
+    const add = (owner, label, other, text) => {
+      const key = [owner, other].sort().join('|');
+      if (owner === other || seen.has(key) || linked(owner, other)) return;
+      seen.add(key);
+      out.push({ owner, label, other, text });
+    };
+    for (const r of added) {
+      const x = r.contactId, k = kind(r.label);
+      if (!x || !LF.Store.get('contacts', x)) continue;
+      const X = LF.Store.get('contacts', x);
+      if (k === 'child') {
+        for (const y of family(X, 'sibling')) add(c.id, 'Child', y, name(c.id) + ' is ' + name(y) + '\u2019s parent');
+      } else if (k === 'parent') {
+        for (const y of family(c, 'sibling')) add(y, 'Parent', x, name(x) + ' is ' + name(y) + '\u2019s parent');
+      } else if (k === 'sibling') {
+        for (const p of family(c, 'parent')) add(x, 'Parent', p, name(p) + ' is ' + name(x) + '\u2019s parent');
+        for (const p of family(X, 'parent')) add(c.id, 'Parent', p, name(p) + ' is ' + name(c.id) + '\u2019s parent');
+        for (const z of family(X, 'sibling')) add(c.id, 'Sibling', z, name(c.id) + ' and ' + name(z) + ' are siblings');
+        for (const z of family(c, 'sibling')) add(x, 'Sibling', z, name(x) + ' and ' + name(z) + ' are siblings');
+      }
+    }
+    return out;
+  }
+
+  // After a save: offers the family links that follow, all ticked, to add in one go.
+  function suggest(c, added) {
+    const list = suggestions(c, added);
+    if (!list.length) return;
+    const boxes = list.map(() => h('input', { type: 'checkbox', checked: true }));
+    LF.sheet.open({
+      title: 'Also link?', cancel: 'Skip', doneLabel: 'Add',
+      body: h('div', { class: 'form' },
+        h('p', { class: 'muted', text: 'These follow from the connection you added. Untick any that are not right, such as a half-sibling with a different parent.' }),
+        list.map((s, i) => h('label', { class: 'switch-line' }, boxes[i], h('b', { text: s.text })))),
+      done: () => {
+        let n = 0;
+        list.forEach((s, i) => {
+          if (!boxes[i].checked) return;
+          const o = LF.Store.get('contacts', s.owner);
+          if (!o) return;
+          LF.Store.put('contacts', Object.assign({}, o, { relations: (o.relations || []).concat({ label: s.label, contactId: s.other }) }));
+          n++;
+        });
+        if (n) LF.toast(n === 1 ? 'Added 1 connection' : 'Added ' + n + ' connections');
+      }
+    });
+  }
+
+  return { render, incoming, suggest };
 })();
