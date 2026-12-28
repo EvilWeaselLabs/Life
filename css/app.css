@@ -46,7 +46,12 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Touch screens only: Safari on a Mac stops wheel and trackpad scrolling with overscroll-behavior on html or body. */
+@media (hover: none) and (pointer: coarse) {
+  html { touch-action: manipulation; }
+  html, body { overscroll-behavior: none; }
+}
 body {
   font: 15px/1.4 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -151,7 +156,7 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 5px;
 #topbar, #tabbar { display: none; }
 #main { margin-left: var(--side); min-height: 100vh; overflow-x: clip; }
 /* The page never scrolls sideways, so a sliding month cannot widen it. */
-html, body { overflow-x: clip; overscroll-behavior: none; }
+html, body { overflow-x: clip; overscroll-behavior-x: none; }
 
 @media (max-width: 899px) {
   #sidebar { display: none; }
@@ -205,6 +210,12 @@ html, body { overflow-x: clip; overscroll-behavior: none; }
 .chip-row .chip-add { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 8px; }
 .person-chip { color: var(--fg); padding: 3px 10px 3px 3px; }
 .chip-x { display: inline-flex; color: var(--muted); margin-left: 2px; }
+.person-chip.opens { padding: 0; gap: 0; }
+.chip-open { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 999px 0 0 999px; color: var(--fg); }
+.chip-open:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.person-chip.opens .chip-x { margin: 0; align-self: stretch; align-items: center; padding: 0 10px 0 8px; border-left: 1px solid var(--line); border-radius: 0 999px 999px 0; }
+.person-chip.opens .chip-x:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.avatar-link { display: inline-flex; border-radius: 50%; }
 .mini-select { width: auto; padding: 6px 28px 6px 10px; font-size: 13px; background-color: var(--card2); border-radius: 8px; }
 .seg { display: inline-flex; background: var(--card2); border-radius: 10px; padding: 3px; gap: 2px; }
 .seg button { padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); font-weight: 500; }

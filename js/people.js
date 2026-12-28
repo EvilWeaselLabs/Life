@@ -505,7 +505,8 @@ LF.People = (function () {
 
   // Picks people for an event or a gift: chips of the chosen plus a search box.
   // onpick(id) runs after each pick.
-  function picker(ids, single, onpick) {
+  // opts.open(id) makes a chosen name a button that opens that person.
+  function picker(ids, single, onpick, opts) {
     let chosen = [...(ids || [])];
     const box = h('div', { class: 'picker' });
     const chipsEl = h('div', { class: 'chips' });
@@ -513,7 +514,9 @@ LF.People = (function () {
     const results = h('div', { class: 'picker-results' });
     const draw = () => {
       chipsEl.replaceChildren(...chosen.map(id => LF.Store.get('contacts', id)).filter(Boolean).map(c =>
-        h('span', { class: 'chip person-chip' }, LF.avatar(c, 20), name(c), h('button', { type: 'button', class: 'chip-x', html: LF.icon('close', 14), 'aria-label': 'Remove', onclick: () => { chosen = chosen.filter(x => x !== c.id); draw(); } }))));
+        h('span', { class: 'chip person-chip' + (opts && opts.open ? ' opens' : '') },
+          opts && opts.open ? h('button', { type: 'button', class: 'chip-open', 'aria-label': 'Open ' + name(c), onclick: e => { e.preventDefault(); opts.open(c.id); } }, LF.avatar(c, 20), name(c)) : [LF.avatar(c, 20), name(c)],
+          h('button', { type: 'button', class: 'chip-x', html: LF.icon('close', 14), 'aria-label': 'Remove ' + name(c), onclick: e => { e.preventDefault(); chosen = chosen.filter(x => x !== c.id); draw(); } }))));
       search.hidden = single && chosen.length > 0;
     };
     const pick = id => {

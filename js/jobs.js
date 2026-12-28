@@ -115,7 +115,7 @@ LF.Jobs = (function () {
       h('button', { class: 'job-text', onclick: () => edit(j) },
         h('span', { class: 'person-name' }, j.gift ? LF.iconEl('gift', 14, 'job-gift-icon') : null, j.title),
         sub ? h('span', { class: 'person-sub', text: sub }) : null),
-      ppl.length ? h('span', { class: 'avatar-stack' }, ppl.slice(0, 3).map(c => LF.avatar(c, 24))) : null);
+      ppl.length ? h('span', { class: 'avatar-stack' }, ppl.slice(0, 3).map(c => h('a', { class: 'avatar-link', href: '#/people/' + c.id, title: LF.People.name(c), 'aria-label': 'Open ' + LF.People.name(c) }, LF.avatar(c, 24)))) : null);
   }
 
   function historyRow(j) {
@@ -186,7 +186,7 @@ LF.Jobs = (function () {
       title: LF.input(rec.title, { placeholder: 'What needs doing?', autofocus: true }),
       date: LF.input(rec.date || '', { type: 'date' }),
       list: LF.input(rec.list || '', { placeholder: 'None', autocapitalize: 'sentences' }),
-      people: LF.People.picker(rec.contactIds || []),
+      people: LF.People.picker(rec.contactIds || [], false, null, { open: id => { sheet.close('dismiss'); location.hash = '#/people/' + id; } }),
       notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Details' })
     };
     const collect = () => {
