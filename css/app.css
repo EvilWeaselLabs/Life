@@ -383,9 +383,9 @@ html, body { overflow-x: clip; overscroll-behavior: none; }
 .job-date input { flex: 1; min-width: 0; }
 .job-list-chips { margin: 8px 0 0; }
 .job-lists, .job-list-body, .view.jobs .block > .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.sorting { cursor: grabbing; }
+.sorting { cursor: grabbing; position: relative; }
 .card.sorting { overflow: visible; }
-.dragging { position: relative; z-index: 2; background: var(--card2); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); border-radius: 10px; }
+.dragging { position: relative; z-index: 2; background: var(--card2); box-shadow: 0 12px 28px rgba(0, 0, 0, .5); border-radius: 10px; will-change: transform; }
 .sorting .dragging, .sorting .dragging * { cursor: grabbing; }
 .tab-count { position: absolute; top: 0; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #111; font-size: 10px; line-height: 16px; text-align: center; }
 .nav-link .tab-count { position: static; margin-left: auto; }

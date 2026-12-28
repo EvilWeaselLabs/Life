@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.33';
+LF.VERSION = '1.34';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -387,10 +387,14 @@ LF.sortable = function (box, opts) {
   const items = () => [...box.children].filter(el => el.matches(opts.item));
   const grab = t => { const hd = t.closest && t.closest(opts.handle || opts.item); const el = hd && hd.closest(opts.item); return el && el.parentElement === box ? el : null; };
   let start = null, drag = null, timer = 0, scroller = 0, skipClick = false;
+  const EASE = 'transform .2s cubic-bezier(.2, .8, .2, 1)';
   function begin() {
-    drag = { el: start.el, from: items().indexOf(start.el), y: start.y };
-    drag.el.classList.add('dragging');
+    const el = start.el, r = el.getBoundingClientRect();
+    drag = { el, from: items().indexOf(el), y: start.y, grab: start.y - r.top, h: r.height };
     box.classList.add('sorting');
+    el.classList.add('dragging');
+    el.style.transition = 'none';
+    place();
     LF.haptic();
     // Scrolls the page while held near the top or bottom edge.
     scroller = setInterval(() => {
@@ -398,12 +402,32 @@ LF.sortable = function (box, opts) {
       if (edge) { scrollBy(0, edge * 12); move(drag.y); }
     }, 16);
   }
+  // Where the held item's top would be for the pointer, in the box's own space.
+  const wantTop = () => drag.y - drag.grab - box.getBoundingClientRect().top - box.clientTop;
+  // Keeps the held item under the pointer, lifted above the rest.
+  function place() {
+    drag.el.style.transform = 'translateY(' + (wantTop() - drag.el.offsetTop) + 'px) scale(1.02)';
+  }
   function move(y) {
     drag.y = y;
+    const mid = wantTop() + drag.h / 2;
     const others = items().filter(o => o !== drag.el);
-    const n = others.filter(o => { const r = o.getBoundingClientRect(); return y > r.top + r.height / 2; }).length;
-    if (items().indexOf(drag.el) === n) return;
-    if (others[n]) others[n].before(drag.el); else others[others.length - 1].after(drag.el);
+    const n = others.filter(o => mid > o.offsetTop + o.offsetHeight / 2).length;
+    if (items().indexOf(drag.el) !== n) {
+      // The others slide from where they were to their new places.
+      const before = others.map(o => o.offsetTop);
+      if (others[n]) others[n].before(drag.el); else others[others.length - 1].after(drag.el);
+      others.forEach((o, i) => {
+        const d = before[i] - o.offsetTop;
+        if (!d) return;
+        o.style.transition = 'none';
+        o.style.transform = 'translateY(' + d + 'px)';
+        void o.offsetWidth;
+        o.style.transition = EASE;
+        o.style.transform = '';
+      });
+    }
+    place();
   }
   function end() {
     clearTimeout(timer);
@@ -412,9 +436,15 @@ LF.sortable = function (box, opts) {
     clearInterval(scroller);
     const d = drag, to = items().indexOf(d.el);
     drag = null;
-    d.el.classList.remove('dragging');
-    box.classList.remove('sorting');
-    if (to !== d.from) opts.drop(d.from, to);
+    // Settles into its place, then saves.
+    d.el.style.transition = EASE;
+    d.el.style.transform = '';
+    setTimeout(() => {
+      d.el.classList.remove('dragging');
+      box.classList.remove('sorting');
+      for (const o of items()) { o.style.transition = ''; o.style.transform = ''; }
+      if (to !== d.from) opts.drop(d.from, to);
+    }, 200);
     return true;
   }
   // Mouse: a drag starts once the pointer moves a few pixels.
