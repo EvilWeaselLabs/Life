@@ -9,7 +9,7 @@ LF.Store = (function () {
     { id: 'holidays', name: 'Holidays and occasions', colour: '#63b3ed', fixed: true },
     { id: 'jobs', name: 'Jobs', colour: '#68d391', fixed: true }
   ];
-  const SETTINGS = { theme: 'system', accent: 'orange', font: 'sans', weekStart: 1, clock: '24', giftLead: [30, 7, 1], christmasGifts: true, currency: '\u00a3', ahead: 60 };
+  const SETTINGS = { theme: 'system', accent: 'orange', font: 'sans', weekStart: 1, clock: '24', giftLead: [30, 7, 1], giftJob: 7, christmasGifts: true, currency: '\u00a3', ahead: 60 };
   const TOMBSTONE_DAYS = 180;
 
   let doc = blank();

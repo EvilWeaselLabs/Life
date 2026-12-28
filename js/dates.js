@@ -150,6 +150,7 @@ LF.Occ = (function () {
         const d = LF.Jobs.shownOn(j, today);
         if (d && d >= from && d <= to) out.push({ kind: 'job', id: 'job-' + j.id, title: j.title, date: d, end: d, start: '', colour: cals.jobs.colour, cal: 'jobs', job: j, late: !!j.date && j.date < today });
       }
+      for (const j of LF.Jobs.giftJobs(from, to)) out.push({ kind: 'job', id: 'job-' + j.id, title: j.title, date: j.date, end: j.date, start: '', colour: cals.jobs.colour, cal: 'jobs', job: j, late: false });
     }
     if (cals.holidays && !cals.holidays.hidden) {
       for (let y = D.year(from); y <= D.year(to); y++) {

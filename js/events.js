@@ -35,7 +35,7 @@ LF.Events = (function () {
     if (o.kind === 'birthday') return o.age != null ? 'Turns ' + o.age : 'Birthday';
     if (o.kind === 'date') return o.age != null && o.age > 0 ? o.age + (o.age === 1 ? ' year' : ' years') : o.label;
     if (o.kind === 'holiday') return LF.Store.calendarMap()[o.cal].name;
-    if (o.kind === 'job') return [o.late ? 'Overdue since ' + D.fmt(o.job.date) : 'Job', ...(o.job.contactIds || []).map(id => LF.Store.get('contacts', id)).filter(Boolean).map(LF.People.shortName)].join(' \u00b7 ');
+    if (o.kind === 'job') return [o.late ? 'Overdue since ' + D.fmt(o.job.date) : o.job.gift ? 'Gift needed ' + D.rel(o.job.occasionDate).toLowerCase() : 'Job', ...(o.job.contactIds || []).map(id => LF.Store.get('contacts', id)).filter(Boolean).map(LF.People.shortName)].join(' \u00b7 ');
     const bits = [];
     if (o.ev.location) bits.push(o.ev.location);
     const ppl = (o.ev.people || []).map(id => LF.Store.get('contacts', id)).filter(Boolean).map(LF.People.shortName);

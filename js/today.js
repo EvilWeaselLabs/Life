@@ -17,7 +17,9 @@ LF.Today = (function () {
     const birthdays = LF.Occ.between(D.add(today, 1), D.add(today, s.ahead)).filter(o => o.kind === 'birthday' || o.kind === 'date');
     const reminders = LF.Events.reminders(today).filter(r => r.days > 0);
     const giftLead = s.giftLead || [];
-    const gifts = giftLead.length ? LF.Gifts.occasions(today, Math.max(...giftLead)).filter(o => o.state !== 'given' && o.state !== 'bought') : [];
+    // An occasion with a gift job in the Jobs list is not listed again.
+    const asJob = o => jobs.some(j => j.gift && j.gift.date === o.date && (o.ev ? j.gift.ev === o.ev : j.gift.contact === o.contact && j.gift.name === o.name));
+    const gifts = giftLead.length ? LF.Gifts.occasions(today, Math.max(...giftLead)).filter(o => o.state !== 'given' && o.state !== 'bought' && !asJob(o)) : [];
     const now = D.nowMinutes();
 
     const page = h('div', { class: 'page' });

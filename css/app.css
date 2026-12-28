@@ -362,6 +362,7 @@ html, body { overflow-x: clip; overscroll-behavior: none; }
 .job-row.late .job-tick { border-color: #ff7a6b; }
 .job-row.late .person-sub { color: #ff9a8d; }
 .job-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; padding: 2px 0; }
+.job-gift-icon { color: var(--accent); margin-right: 6px; vertical-align: -2px; }
 .job-mark { flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #111; }
 .job-mark.done { background: #68d391; }
 .job-mark.dropped { background: var(--faint); }

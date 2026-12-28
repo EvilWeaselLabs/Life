@@ -297,6 +297,7 @@ LF.App = (function () {
         h('div', { class: 'set-row stack' },
           h('div', null, h('div', { text: 'Gift reminders' }), h('div', { class: 'field-hint', text: 'Before birthdays, Christmas and events that need a gift. Choose any number; each shows on Today from the earliest.' })),
           LF.leadPicker(s.giftLead, v => set('giftLead', v))),
+        row('Gift jobs', LF.select(String(s.giftJob == null ? 7 : s.giftJob), [['-1', 'Off'], ['0', 'On the day'], ['1', '1 day before'], ['3', '3 days before'], ['7', '1 week before'], ['14', '2 weeks before'], ['30', '1 month before']], { onchange: e => set('giftJob', +e.target.value) }), 'A job to find a gift, until one is bought'),
         row('Christmas gifts', h('input', { type: 'checkbox', class: 'switch', checked: s.christmasGifts, onchange: e => set('christmasGifts', e.target.checked) }), 'For everyone with gift reminders on'),
         row('Currency symbol', LF.input(s.currency, { maxlength: 3, class: 'tiny-input', onchange: e => set('currency', e.target.value.trim()) }))),
       sec('sync', 'Life server', syncBox),

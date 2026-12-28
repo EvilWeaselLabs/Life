@@ -10,10 +10,44 @@ LF.Jobs = (function () {
   const history = () => LF.Store.all('jobs').filter(j => j.finished).sort((a, b) => b.finished - a.finished);
   const peopleOf = j => (j.contactIds || []).map(id => LF.Store.get('contacts', id)).filter(Boolean);
 
-  // Open jobs dated on or before today.
+  // Open jobs dated on or before today, with the gift jobs showing today.
   function due(today) {
-    return open().filter(j => j.date && j.date <= today);
+    return open().filter(j => j.date && j.date <= today).concat(giftJobs(today, today));
   }
+
+  // Gift jobs: worked out from occasions without a bought gift, shown from some days before until the day.
+  // Ticking one off saves a finished job with the same id, which stops it coming back.
+  let finding = false;
+  function giftJobs(from, to) {
+    const lead = LF.settings().giftJob;
+    const today = D.today();
+    // Occasions read the calendar, which asks for gift jobs in turn.
+    if (finding || lead == null || lead < 0 || to < today) return [];
+    const start = from > today ? from : today;
+    finding = true;
+    let occs;
+    try { occs = LF.Gifts.occasions(start, D.diff(start, D.add(to, lead))); } finally { finding = false; }
+    const out = [];
+    for (const o of occs) {
+      if (o.state === 'bought' || o.state === 'given') continue;
+      const shown = D.add(o.date, -lead) > today ? D.add(o.date, -lead) : today;
+      if (shown < from || shown > to) continue;
+      const id = 'gift-' + (o.ev ? o.ev.id + '-' + o.date : o.contact.id + '-' + o.name.toLowerCase().replace(/[^a-z]/g, '') + '-' + o.year);
+      if (LF.Store.get('jobs', id)) continue;
+      const people = o.ev ? o.people : [o.contact];
+      out.push({ id, title: 'Find a gift for ' + (o.ev ? o.name : LF.People.shortName(o.contact)), date: shown, occasionDate: o.date, contactIds: people.map(c => c.id), gift: o, created: 0 });
+    }
+    return out;
+  }
+
+  // Opens a new gift for a gift job's person and occasion.
+  function giftFor(j) {
+    const o = j.gift;
+    if (o.ev) LF.Gifts.edit(null, { eventId: o.ev.id, occasion: o.ev.title, year: o.year, contactIds: (o.ev.people || []).slice() });
+    else LF.Gifts.edit(null, { contactIds: [o.contact.id], occasion: o.name, year: o.year });
+  }
+
+  const giftWhen = j => (j.gift.ev ? '' : j.gift.name + ' ') + D.fmt(j.occasionDate, 'day') + ' \u00b7 ' + D.rel(j.occasionDate);
 
   // The day an open job shows on in the calendar: its own date, today once that has passed, or none without a date.
   function shownOn(j, today) {
@@ -50,12 +84,15 @@ LF.Jobs = (function () {
   }
 
   function finish(j, outcome) {
+    if (j.gift) j = { id: j.id, title: j.title, date: j.occasionDate, contactIds: j.contactIds, gift: true };
     LF.Store.put('jobs', Object.assign({}, j, { finished: Date.now(), outcome }));
     LF.haptic();
     LF.toast(outcome === 'done' ? 'Done: ' + j.title : 'Not done: ' + j.title);
   }
 
   function reopen(j) {
+    // A gift job comes back by itself once its finished record is gone.
+    if (j.gift) { LF.Store.remove('jobs', j.id); return; }
     const rec = Object.assign({}, j);
     delete rec.finished;
     delete rec.outcome;
@@ -72,11 +109,11 @@ LF.Jobs = (function () {
   function row(j, today, bare) {
     const ppl = peopleOf(j);
     const late = j.date && j.date < today;
-    const sub = [j.date ? whenText(j, today) + (j.list && !bare ? ' \u00b7 ' + j.list : '') : bare ? '' : whenText(j, today), ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
+    const sub = [j.gift ? giftWhen(j) : j.date ? whenText(j, today) + (j.list && !bare ? ' \u00b7 ' + j.list : '') : bare ? '' : whenText(j, today), j.gift ? '' : ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
     return h('div', { class: 'job-row' + (late ? ' late' : '') },
       h('button', { class: 'job-tick', 'aria-label': 'Done: ' + j.title, title: 'Done', onclick: () => finish(j, 'done') }, LF.iconEl('check', 16)),
       h('button', { class: 'job-text', onclick: () => edit(j) },
-        h('span', { class: 'person-name', text: j.title }),
+        h('span', { class: 'person-name' }, j.gift ? LF.iconEl('gift', 14, 'job-gift-icon') : null, j.title),
         sub ? h('span', { class: 'person-sub', text: sub }) : null),
       ppl.length ? h('span', { class: 'avatar-stack' }, ppl.slice(0, 3).map(c => LF.avatar(c, 24))) : null);
   }
@@ -100,7 +137,7 @@ LF.Jobs = (function () {
     const today = D.today();
     const list = open();
     const late = list.filter(j => j.date && j.date < today);
-    const now = list.filter(j => j.date === today);
+    const now = list.filter(j => j.date === today).concat(giftJobs(today, today));
     const later = list.filter(j => j.date && j.date > today);
     const todo = list.filter(j => !j.date && !j.list).sort(byRank);
     const past = history();
@@ -139,6 +176,7 @@ LF.Jobs = (function () {
   }
 
   function edit(j, preset) {
+    if (j && j.gift && !j.finished) { giftFor(j); return; }
     const isNew = !j;
     const key = 'jobs:' + (j ? j.id : 'new');
     const draft = LF.drafts.get(key);
@@ -237,5 +275,5 @@ LF.Jobs = (function () {
     return h('section', { class: 'block' }, h('h3', { text: 'Jobs' }), h('div', { class: 'card' }, mine.map(j => row(j, today))));
   }
 
-  return { render, edit, due, open, shownOn, section, row, finish };
+  return { render, edit, due, open, shownOn, section, row, finish, giftJobs };
 })();
