@@ -6,7 +6,7 @@ LF.App = (function () {
   const $ = id => document.getElementById(id);
   const ACCENTS = [['orange', 'Orange', '#ff8a3d'], ['amber', 'Amber', '#f5b453'], ['coral', 'Coral', '#ff6b6b'], ['rose', 'Rose', '#f472b6'],
     ['violet', 'Violet', '#a78bfa'], ['blue', 'Blue', '#60a5fa'], ['teal', 'Teal', '#2dd4bf'], ['green', 'Green', '#84cc16']];
-  const TABS = [['today', 'Today', 'sun'], ['calendar', 'Calendar', 'calendar'], ['people', 'People', 'people'], ['gifts', 'Gifts', 'gift']];
+  const TABS = [['today', 'Today', 'sun'], ['calendar', 'Calendar', 'calendar'], ['jobs', 'Jobs', 'job'], ['people', 'People', 'people'], ['gifts', 'Gifts', 'gift']];
   let route = ['today'];
   let miniMonth = D.today().slice(0, 7) + '-01';
   let drawQueued = false;
@@ -61,7 +61,7 @@ LF.App = (function () {
     document.querySelectorAll('[data-icon]').forEach(b => b.insertAdjacentHTML('afterbegin', LF.icon(b.dataset.icon)));
     $('btn-search').onclick = $('btn-search-top').onclick = () => LF.Search.open();
     $('btn-settings').onclick = $('btn-menu-top').onclick = () => settings();
-    $('sync-status').onclick = $('sync-dot-top').onclick = () => settings('sync');
+    $('sync-status').onclick = $('sync-dot-top').onclick = e => syncMenu(e.currentTarget);
     $('version').textContent = $('top-version').textContent = 'v' + LF.VERSION;
   }
 
@@ -82,6 +82,9 @@ LF.App = (function () {
     const keep = navigated ? null : { win: window.scrollY, inner: [...main.querySelectorAll('.people-list, .people-detail, .week-scroll')].map(el => el.scrollTop) };
     const section = route[0] === 'tags' || route[0] === 'connections' ? 'people' : route[0] === 'day' || route[0] === 'event' ? 'calendar' : route[0];
     document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('on', a.dataset.route === section));
+    // How many jobs are due, on the Jobs tab.
+    const dueJobs = LF.Jobs.due(D.today()).length;
+    document.querySelectorAll('[data-route="jobs"]').forEach(a => { let b = a.querySelector('.tab-count'); if (!b) { b = h('b', { class: 'tab-count' }); a.append(b); } b.textContent = dueJobs || ''; b.hidden = !dueJobs; });
     document.body.dataset.route = route[0];
     const tab = TABS.find(t => t[0] === section);
     $('top-title').textContent = route[0] === 'tags' ? 'Tags' : route[0] === 'connections' ? 'Connections' : tab ? tab[1] : 'Life';
@@ -93,6 +96,7 @@ LF.App = (function () {
       else if (route[0] === 'tags') LF.Tags.render(main, route[1]);
       else if (route[0] === 'connections') LF.Connections.render(main, route[1]);
       else if (route[0] === 'gifts') LF.Gifts.render(main);
+      else if (route[0] === 'jobs') LF.Jobs.render(main);
       else LF.Today.render(main);
     } catch (err) {
       console.error(err);
@@ -134,6 +138,23 @@ LF.App = (function () {
         h('span', { class: 'cal-box' }), h('span', { text: c.name }))));
   }
 
+  // The sync dot's menu: where things stand, Sync now, and the sync settings.
+  function syncMenu(anchor) {
+    const st = LF.Sync.state();
+    if (st === 'off') { settings('sync'); return; }
+    const status = h('div', { class: 'menu-note', text: anchor.title });
+    const now = h('button', { text: st === 'syncing' ? 'Syncing...' : 'Sync now', disabled: st === 'syncing', onclick: async () => {
+      now.disabled = true;
+      now.textContent = 'Syncing...';
+      await LF.Sync.sync();
+      LF.menu.close();
+      const after = LF.Sync.state();
+      if (after === 'ok') LF.toast('Synced');
+      else LF.toastError(after === 'offline' ? 'Server not reachable; changes are kept' : LF.Sync.detail() || 'Sync problem');
+    } });
+    LF.menu.open([status, now, LF.menuItem('Sync settings', () => settings('sync'))], anchor);
+  }
+
   function drawSync() {
     const st = LF.Sync.state();
     const text = { off: 'On this device only', ok: 'Synced with your Life server', syncing: 'Syncing', offline: 'Server not reachable; changes are kept', error: LF.Sync.detail() || 'Sync problem' }[st];
@@ -152,7 +173,7 @@ LF.App = (function () {
     else if (e.key === 'n') { e.preventDefault(); LF.Events.edit(null, { date: route[0] === 'calendar' ? LF.Calendar.cursor() : D.today() }); }
     else if (e.key === 'p') { e.preventDefault(); LF.People.edit(null); }
     else if (e.key === 'g') { e.preventDefault(); LF.Gifts.edit(null); }
-    else if (e.key >= '1' && e.key <= '4') location.hash = '#/' + TABS[+e.key - 1][0];
+    else if (e.key >= '1' && e.key <= String(TABS.length)) location.hash = '#/' + TABS[+e.key - 1][0];
     else if (route[0] === 'calendar' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       const btn = document.querySelector('.cal-nav .icon-btn[aria-label="' + (e.key === 'ArrowLeft' ? 'Previous' : 'Next') + '"]');
       if (btn) btn.click();

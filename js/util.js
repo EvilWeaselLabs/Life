@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.19';
+LF.VERSION = '1.20';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -52,6 +52,7 @@ LF.ICONS = {
   sync: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M20 3.5v4h-4"/>',
   note: '<path d="M6 3.5h8.5l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 14.5h6M9 18h4"/>',
   tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.3"/>',
+  job: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
   share: '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8 11H6.5v9.5h11V11H16"/>',
   network: '<circle cx="12" cy="5.5" r="2.3"/><circle cx="5.5" cy="18" r="2.3"/><circle cx="18.5" cy="18" r="2.3"/><path d="M10.9 7.5l-4.3 8.4M13.1 7.5l4.3 8.4M7.8 18h8.4"/>'
 };

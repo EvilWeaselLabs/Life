@@ -2,11 +2,12 @@
 
 // The whole of Life is one JSON document, kept in IndexedDB on each device and merged record by record.
 LF.Store = (function () {
-  const TYPES = ['contacts', 'events', 'gifts', 'calendars'];
+  const TYPES = ['contacts', 'events', 'gifts', 'jobs', 'calendars'];
   const BUILT_IN = [
     { id: 'personal', name: 'Personal', colour: '#f5b453' },
     { id: 'birthdays', name: 'Birthdays and dates', colour: '#f78fb3', fixed: true },
-    { id: 'holidays', name: 'Holidays and occasions', colour: '#63b3ed', fixed: true }
+    { id: 'holidays', name: 'Holidays and occasions', colour: '#63b3ed', fixed: true },
+    { id: 'jobs', name: 'Jobs', colour: '#68d391', fixed: true }
   ];
   const SETTINGS = { theme: 'system', accent: 'orange', font: 'sans', weekStart: 1, clock: '24', giftLead: [30, 7, 1], christmasGifts: true, currency: '\u00a3', ahead: 60 };
   const TOMBSTONE_DAYS = 180;
@@ -16,7 +17,7 @@ LF.Store = (function () {
   let dbp = null;
 
   function blank() {
-    return { format: 'life', version: 1, contacts: [], events: [], gifts: [], calendars: [], settings: { updated: 0 } };
+    return { format: 'life', version: 1, contacts: [], events: [], gifts: [], jobs: [], calendars: [], settings: { updated: 0 } };
   }
 
   function open() {
@@ -122,6 +123,7 @@ LF.Store = (function () {
         if (!rest.length) delete left.contactIds;
         put('gifts', left);
       }
+      for (const j of all('jobs')) if ((j.contactIds || []).includes(id)) put('jobs', Object.assign({}, j, { contactIds: j.contactIds.filter(x => x !== id) }));
     }
     changed();
   }

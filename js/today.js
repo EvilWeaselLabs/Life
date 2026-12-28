@@ -11,8 +11,9 @@ LF.Today = (function () {
     const y = D.year(today);
     const dayOfYear = D.diff(D.make(y, 1, 1), today) + 1;
     const yearDays = D.leap(y) ? 366 : 365;
-    const todays = LF.Occ.between(today, today);
-    const ahead = LF.Occ.between(D.add(today, 1), D.add(today, 14));
+    const todays = LF.Occ.between(today, today).filter(o => o.kind !== 'job');
+    const ahead = LF.Occ.between(D.add(today, 1), D.add(today, 14)).filter(o => o.kind !== 'job');
+    const jobs = LF.Jobs.due(today);
     const birthdays = LF.Occ.between(D.add(today, 1), D.add(today, s.ahead)).filter(o => o.kind === 'birthday' || o.kind === 'date');
     const reminders = LF.Events.reminders(today).filter(r => r.days > 0);
     const giftLead = s.giftLead || [];
@@ -39,6 +40,12 @@ LF.Today = (function () {
         const done = o.kind === 'event' && o.ev.startTime && D.mins(o.ev.endTime || o.ev.startTime) < now;
         return LF.Events.row(Object.assign({}, o, { past: done }));
       })) : h('p', { class: 'muted pad-s', text: 'Nothing planned. A clear day.' })));
+
+    if (jobs.length) {
+      page.append(h('section', { class: 'block' },
+        h('div', { class: 'block-head' }, h('h3', { text: 'Jobs' }), h('a', { class: 'text-btn', href: '#/jobs', text: 'All jobs' })),
+        h('div', { class: 'card' }, jobs.map(j => LF.Jobs.row(j, today)))));
+    }
 
     if (gifts.length || reminders.length) {
       page.append(h('section', { class: 'block' },

@@ -232,6 +232,7 @@ LF.People = (function () {
     if (email) quick.push(h('a', { class: 'quick', href: 'mailto:' + email.value }, LF.iconEl('mail', 20), 'Email'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.Events.edit(null, { people: [c.id] }) }, LF.iconEl('calendar', 20), 'Plan'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.Gifts.edit(null, { contactIds: [c.id] }) }, LF.iconEl('gift', 20), 'Gift idea'));
+    quick.push(h('button', { class: 'quick', onclick: () => LF.Jobs.edit(null, { contactIds: [c.id] }) }, LF.iconEl('job', 20), 'Job'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.VCard.share(c) }, LF.iconEl('share', 20), 'Share'));
 
     const info = h('div', { class: 'card info' });
@@ -275,6 +276,7 @@ LF.People = (function () {
           h('div', { class: 'big', text: nb.days === 0 ? 'Birthday today' + (nb.age != null ? ', ' + nb.age : '') : (nb.age != null ? 'Turns ' + nb.age + ' ' : 'Birthday ') + D.rel(nb.date).toLowerCase() }),
           h('div', { class: 'muted', text: D.fmt(nb.date, 'day') }))) : null,
       info.children.length ? info : null,
+      LF.Jobs.section(c),
       LF.Gifts.section(c),
       ahead.length ? h('section', { class: 'block' }, h('h3', { text: 'Coming up together' }), evList(ahead)) : null,
       past.length ? h('section', { class: 'block' }, h('h3', { text: 'Last time' }), evList(past)) : null,

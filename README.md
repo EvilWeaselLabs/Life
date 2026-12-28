@@ -13,6 +13,7 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 - People: name, nickname, photo, birthday (the year is optional), phones, emails, addresses, links, company and job title, tags, other yearly dates such as an anniversary, connections (other people in Life, or just a name, with a label such as Partner or Friend), how you met and notes. Number, email and address each start with an empty field, and Add number, Add email and Add address open a new one ready to type in. Turn on This is me in your own contact to show it as Me at the top of People. Tap a contact's photo to see it full screen and save it (to Photos through the share sheet on iPhone, or as a download). Call, WhatsApp, Message, Email, Plan, Gift idea and Share buttons (a number starting with 0 is taken as a UK number for WhatsApp; Share sends a contact card without notes, tags or connections), the next birthday and age (tap it, or the Birthday line, to open that day in the calendar), gifts, events with them coming up and the last few in the past. Search (with a button to clear it), an A to Z strip to tap, click, slide or scroll through (the letter grows while sliding, stays lit for the part of the list on show, and gives a small haptic tap on phones that allow it), filter by tag, favourites or gift list, and sort by name, next birthday or recently added. The top of People, from the title to the tags, stays in place while the names scroll; names that start with a number or symbol come last, under #. In the editor, tags are chips: type to see matching tags, pick one, or press Return or a comma to make a new one.
 - Connections: a person's page lists their connections both ways (if Ada lists Eli as Child, Eli's page shows Child of Ada). The Connections chip on People, or See the diagram on a person's page, draws each group of connected people as a small diagram, with Me in the middle of yours; tap anyone to open them.
 - Tags: tap any tag (on People or on a person's page) to open it: remove people, add people from a searchable list, rename it everywhere or delete it. New tag, under the tags on People, makes a new one, and the back arrow lists every tag with how many people have it.
+- Jobs: things to do by a date, optionally with people. An open job shows on its day in the calendar (in the Jobs calendar, which can be hidden like any other) and, once that day has passed, stays on today until it is finished. Tick the circle for Done, or open it for Done or Not done; either takes it off the calendar and into the history, where it can be reopened or deleted. The Jobs tab, after Calendar, counts the jobs due today or overdue; Today lists them too, and a person's page has their open jobs and a Job button.
 - Gifts: ideas, bought and given, each for one or more people (or an event), with the occasion, year, price, link and notes. A shared gift shows on each person's page, with who else it is for. Gift reminders are set in Settings, as many as you like (1 month, 1 week and 1 day before by default). Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page keeps its title and search in place while scrolling, and shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box and their gift history by year.
 - Search (`/` or Cmd K): people, events (with the next or last date), gifts and notes.
 - Import contacts from a .vcf file exported from iPhone, Mac or Google Contacts. People already in Life with the same name only have their empty details filled in.
@@ -76,7 +77,7 @@ Before a change the server copies the data file into `backups/` at most once an 
 - With `serve_app` on, open `https://your-pi.your-network.ts.net` (plus the path, if set) on each device instead. The app finds the server by itself.
 - On iPhone, tap Share, then Add to Home Screen; on a Mac in Safari, File, then Add to Dock.
 
-The dot beside the menu shows the state: green synced, amber syncing, grey not reachable (changes are kept), red a problem (tap it for details).
+The dot beside the menu shows the state: green synced, amber syncing, grey not reachable (changes are kept), red a problem. Tap it for what it means, Sync now and the sync settings.
 
 | Request | Answer |
 | --- | --- |
@@ -109,6 +110,7 @@ One JSON document, made to be easy to read by people and by tools (a local AI mo
     "id": "jkl", "contactIds": ["abc", "def"], "title": "Walking poles", "status": "idea", "occasion": "Birthday",
     "year": 2027, "price": 45, "link": "", "date": "", "notes": "", "eventId": ""
   }],
+  "jobs": [{ "id": "mno", "title": "Book the car service", "date": "2027-01-10", "contactIds": ["abc"], "notes": "", "finished": 1798500000000, "outcome": "done" }],
   "calendars": [{ "id": "personal", "name": "Personal", "colour": "#f5b453", "hidden": false }],
   "settings": { "theme": "system", "accent": "orange", "weekStart": 1, "clock": "24", "giftLead": [30, 7, 1], "christmasGifts": true, "currency": "\u00a3", "ahead": 60 }
 }
@@ -118,6 +120,7 @@ One JSON document, made to be easy to read by people and by tools (a local AI mo
 - `repeat.freq` is `daily`, `weekdays`, `weekly`, `monthly` or `yearly`. `skip` lists days removed from a repeating event.
 - Gift `status` is `idea`, `bought` or `given`. An idea with no `year` is for any occasion. `contactIds` lists the people a gift is for (older gifts may have a single `contactId`). A gift for an event has `eventId` (and `occasion` holds the event's title); its people are optional. For a repeating event, `year` says which time it is for.
 - An event with `gift: true` needs a gift.
+- A job is open until it has `finished` (when, as a millisecond timestamp) and `outcome` (`done` or `dropped`, shown as Not done).
 - `reminders` lists days before an event to remind (older events may have a single `remind`). `settings.giftLead` does the same for gifts.
 - `updated` is a millisecond timestamp used for merging. A deleted record stays as `{"id", "deleted": true, "updated"}` for 180 days so other devices learn of the deletion.
 - Records made by the example data have `"sample": true`; Settings can remove them.
@@ -145,6 +148,7 @@ Over HTTPS the app works offline once it has been opened. When the hosted copy c
 | `js/events.js` | Event editor, detail sheet and rows |
 | `js/people.js` | People list, a person's page and the editor |
 | `js/gifts.js` | Gifts page, a person's gifts and the editor |
+| `js/jobs.js` | Jobs page, history and the editor |
 | `js/tags.js` | The Tags screen |
 | `js/connections.js` | The Connections diagrams |
 | `js/search.js` | Search |

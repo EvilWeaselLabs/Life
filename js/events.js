@@ -35,6 +35,7 @@ LF.Events = (function () {
     if (o.kind === 'birthday') return o.age != null ? 'Turns ' + o.age : 'Birthday';
     if (o.kind === 'date') return o.age != null && o.age > 0 ? o.age + (o.age === 1 ? ' year' : ' years') : o.label;
     if (o.kind === 'holiday') return LF.Store.calendarMap()[o.cal].name;
+    if (o.kind === 'job') return [o.late ? 'Overdue since ' + D.fmt(o.job.date) : 'Job', ...(o.job.contactIds || []).map(id => LF.Store.get('contacts', id)).filter(Boolean).map(LF.People.shortName)].join(' \u00b7 ');
     const bits = [];
     if (o.ev.location) bits.push(o.ev.location);
     const ppl = (o.ev.people || []).map(id => LF.Store.get('contacts', id)).filter(Boolean).map(LF.People.shortName);
@@ -44,7 +45,7 @@ LF.Events = (function () {
 
   // One occurrence as a row; showDate adds the date for lists that cross days.
   function row(o, showDate) {
-    const icon = o.kind === 'birthday' ? 'cake' : o.kind === 'date' ? 'heart' : o.kind === 'holiday' ? 'sun' : null;
+    const icon = o.kind === 'birthday' ? 'cake' : o.kind === 'date' ? 'heart' : o.kind === 'holiday' ? 'sun' : o.kind === 'job' ? 'job' : null;
     const sub = subtitle(o);
     const timed = o.kind === 'event' && o.ev.startTime;
     return h('button', { class: 'ev-row' + (o.past ? ' past' : '') + (showDate ? ' dated' : ''), style: '--c:' + o.colour, onclick: () => open(o) },
@@ -62,6 +63,7 @@ LF.Events = (function () {
   function open(o) {
     if (o.kind === 'birthday' || o.kind === 'date') { location.hash = '#/people/' + o.contact.id; return; }
     if (o.kind === 'holiday') { LF.toast(o.title + ', ' + D.fmt(o.date, 'long')); return; }
+    if (o.kind === 'job') { LF.Jobs.edit(o.job); return; }
     location.hash = '#/event/' + o.ev.id + '/' + o.date;
   }
 
