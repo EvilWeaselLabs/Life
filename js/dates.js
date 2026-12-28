@@ -148,7 +148,7 @@ LF.Occ = (function () {
       for (const j of LF.Store.all('jobs')) {
         if (j.finished) continue;
         const d = LF.Jobs.shownOn(j, today);
-        if (d >= from && d <= to) out.push({ kind: 'job', id: 'job-' + j.id, title: j.title, date: d, end: d, start: '', colour: cals.jobs.colour, cal: 'jobs', job: j, late: !!j.date && j.date < today });
+        if (d && d >= from && d <= to) out.push({ kind: 'job', id: 'job-' + j.id, title: j.title, date: d, end: d, start: '', colour: cals.jobs.colour, cal: 'jobs', job: j, late: !!j.date && j.date < today });
       }
     }
     if (cals.holidays && !cals.holidays.hidden) {
