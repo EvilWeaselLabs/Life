@@ -132,7 +132,7 @@ One JSON document, made to be easy to read by people and by tools (a local AI mo
 - From a Life server with `serve_app` on (above).
 - On any static HTTPS host, such as GitHub Pages. The folder holds only the app code, never any data.
 
-Over HTTPS the app works offline once it has been opened. When the hosted copy changes, the next launch with a connection downloads the new version in the background and the launch after that uses it. With each change, bump `LF.VERSION` in `js/util.js` and `CACHE` in `sw.js`; devices only download a new version when `sw.js` changes.
+Over HTTPS the app works offline once it has been opened. Life looks for a new version when it opens, when it comes back to the front, and every half hour. Once one has downloaded, the version label (top right on a phone, at the foot of the sidebar on a laptop) turns into an Update button; tapping it reloads onto the new version. Otherwise the new version starts the next time Life is fully closed and reopened. With each change, bump `LF.VERSION` in `js/util.js` and `CACHE` in `sw.js`; devices only download a new version when `sw.js` changes.
 
 ## Files
 
@@ -157,6 +157,7 @@ Over HTTPS the app works offline once it has been opened. When the hosted copy c
 | `js/sample.js` | Made-up example data |
 | `js/app.js` | Start-up, navigation, sidebar and settings |
 | `sw.js` | Offline cache for the app files |
+| `js/update.js` | Looks for new versions and offers them on the version label |
 | `server/life_server.py` | The Life server |
 | `server/config.example.json` | Server settings to copy |
 | `server/life.service` | A systemd service for the Pi |

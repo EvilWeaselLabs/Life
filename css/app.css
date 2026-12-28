@@ -145,6 +145,7 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 5px;
 [data-state="error"] i { background: #ff7a6b; }
 @keyframes pulse { to { opacity: 0.3; } }
 .version { font-size: 11px; color: var(--faint); padding: 0 8px; }
+.update-btn { font-size: 12px; font-weight: 600; color: var(--bg); background: var(--accent); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
 
 #topbar, #tabbar { display: none; }
 #main { margin-left: var(--side); min-height: 100vh; overflow-x: clip; }

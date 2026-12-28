@@ -32,7 +32,7 @@ LF.App = (function () {
     setInterval(() => { if (document.visibilityState === 'visible' && !LF.sheet.isOpen()) queueDraw(); }, 5 * 60000);
 
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline cache unavailable', err));
+      LF.Update.start().catch(err => console.warn('Offline cache unavailable', err));
     }
 
     readRoute();
