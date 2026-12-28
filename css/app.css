@@ -11,6 +11,8 @@
   --radius: 14px;
   --accent-base: #ff8a3d;
 }
+:root[data-font="sans"] { --serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", sans-serif; }
+:root[data-font="serif"] { --sans: "Iowan Old Style", "Palatino", "Palatino Linotype", Georgia, serif; }
 [data-theme="dark"] {
   --accent: var(--accent-base);
   --bg: color-mix(in srgb, var(--accent-base) 3%, #0b0b0c);

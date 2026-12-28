@@ -16,7 +16,7 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 - Gifts: ideas, bought and given, each for one or more people (or an event), with the occasion, year, price, link and notes. A shared gift shows on each person's page, with who else it is for. Gift reminders are set in Settings, as many as you like (1 month, 1 week and 1 day before by default). Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page keeps its title and search in place while scrolling, and shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box and their gift history by year.
 - Search (`/` or Cmd K): people, events (with the next or last date), gifts and notes.
 - Import contacts from a .vcf file exported from iPhone, Mac or Google Contacts. People already in Life with the same name only have their empty details filled in.
-- Light and dark modes (following the system by default) and a choice of colour: orange, amber, coral, rose, violet, blue, teal or green. The colour also tints the backgrounds.
+- Light and dark modes (following the system by default) and a choice of colour: orange, amber, coral, rose, violet, blue, teal or green. The colour also tints the backgrounds. Typeface: Sans (the default), Serif, or Mixed (serif headings with sans text).
 
 ## Keyboard
 

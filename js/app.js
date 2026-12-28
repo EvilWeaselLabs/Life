@@ -50,6 +50,7 @@ LF.App = (function () {
     document.documentElement.style.setProperty('--accent-base', accent[2]);
     const dark = t === 'dark' || (t === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.font = LF.settings().font || 'sans';
     document.querySelector('meta[name="theme-color"]').content = dark ? '#0b0b0c' : '#f7f6f2';
   }
 
@@ -257,6 +258,7 @@ LF.App = (function () {
     const body = h('div', { class: 'settings' },
       sec('look', 'Appearance',
         row('Mode', seg('theme', [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']])),
+        row('Typeface', seg('font', [['mixed', 'Mixed'], ['serif', 'Serif'], ['sans', 'Sans']]), 'Mixed has serif headings'),
         row('Colour', h('div', { class: 'accent-swatches' }, ACCENTS.map(([id, label, col]) => h('button', { type: 'button', class: 'swatch' + ((s.accent || 'orange') === id ? ' on' : ''), style: 'background:' + col, title: label, 'aria-label': label, onclick: e => {
           set('accent', id);
           e.target.parentElement.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b === e.target));
