@@ -64,7 +64,7 @@ LF.Sync = (function () {
       const json = res.ok ? await res.json() : null;
       if (!json || typeof json.rev !== 'number') return false;
     } catch (e) { return false; }
-    await connect('', true);
+    await connect(new URL('.', location.href).href, true);
     return true;
   }
 

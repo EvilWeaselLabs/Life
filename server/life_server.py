@@ -90,6 +90,14 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ''
     timeout = 60
 
+    def route(self):
+        """The request path without its leading slash or the configured path prefix."""
+        path = unquote(urlsplit(self.path).path).lstrip('/')
+        prefix = self.server.prefix
+        if prefix and (path == prefix or path.startswith(prefix + '/')):
+            path = path[len(prefix):].lstrip('/')
+        return path
+
     def host(self):
         return (self.headers.get('Host') or '').rsplit(':', 1)[0].lower()
 
@@ -114,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             self.refuse(403)
             return
-        path = unquote(urlsplit(self.path).path).lstrip('/')
+        path = self.route()
         if path == 'data':
             self.send_json(200, self.server.store.read())
         elif self.server.serve_app:
@@ -126,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             self.refuse(403)
             return
-        if unquote(urlsplit(self.path).path).lstrip('/') != 'data':
+        if self.route() != 'data':
             self.refuse(404)
             return
         try:
@@ -191,6 +199,8 @@ class Handler(BaseHTTPRequestHandler):
     def refuse(self, status):
         """Answers with no body and closes the connection, since a request body may be left unread."""
         self.close_connection = True
+        if status == 403:
+            self.log_message('refused: Host %s, Origin %s', self.headers.get('Host'), self.headers.get('Origin'))
         self.start(status, 0)
         self.send_header('Connection', 'close')
         self.end_headers()
@@ -207,6 +217,7 @@ def main():
     server.apps = set(config.get('apps', []))
     server.hosts = {h.lower() for h in config.get('hosts', [])} | {'localhost', '127.0.0.1'}
     server.serve_app = bool(config.get('serve_app', True))
+    server.prefix = config.get('path', '').strip('/')
     print('Life server on 127.0.0.1:%d, data in %s' % (config['port'], config['data']), flush=True)
     try:
         server.serve_forever()
