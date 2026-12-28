@@ -30,6 +30,9 @@ LF.App = (function () {
     window.addEventListener('hashchange', () => { moved = true; readRoute(); draw(true); });
     window.addEventListener('resize', LF.debounce(() => { if (route[0] === 'calendar') draw(); }, 200));
     document.addEventListener('keydown', keys);
+    // The page stays at one size: no pinch zoom on iPhone, which ignores the viewport's own setting.
+    for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
     setInterval(() => { if (document.visibilityState === 'visible' && !LF.sheet.isOpen()) queueDraw(); }, 5 * 60000);
 
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
