@@ -10,6 +10,7 @@ LF.App = (function () {
   let route = ['today'];
   let miniMonth = D.today().slice(0, 7) + '-01';
   let drawQueued = false;
+  let moved = false;
 
   async function start() {
     try { await LF.Store.load(); }
@@ -25,7 +26,7 @@ LF.App = (function () {
       LF.File.soon();
     });
     LF.Sync.on(drawSync);
-    window.addEventListener('hashchange', () => { readRoute(); draw(true); });
+    window.addEventListener('hashchange', () => { moved = true; readRoute(); draw(true); });
     window.addEventListener('resize', LF.debounce(() => { if (route[0] === 'calendar') draw(); }, 200));
     document.addEventListener('keydown', keys);
     setInterval(() => { if (document.visibilityState === 'visible' && !LF.sheet.isOpen()) queueDraw(); }, 5 * 60000);
@@ -60,12 +61,12 @@ LF.App = (function () {
     $('btn-search').onclick = $('btn-search-top').onclick = () => LF.Search.open();
     $('btn-settings').onclick = $('btn-menu-top').onclick = () => settings();
     $('sync-status').onclick = $('sync-dot-top').onclick = () => settings('sync');
-    $('version').textContent = 'v' + LF.VERSION;
+    $('version').textContent = $('top-version').textContent = 'v' + LF.VERSION;
   }
 
   function readRoute() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-    route = parts.length && (TABS.some(t => t[0] === parts[0]) || parts[0] === 'tags') ? parts : ['today'];
+    route = parts.length && (TABS.some(t => t[0] === parts[0]) || ['tags', 'day', 'event'].includes(parts[0])) ? parts : ['today'];
   }
 
   function queueDraw() {
@@ -78,13 +79,15 @@ LF.App = (function () {
   function draw(navigated) {
     const main = $('main');
     const keep = navigated ? null : { win: window.scrollY, inner: [...main.querySelectorAll('.people-list, .people-detail, .week-scroll')].map(el => el.scrollTop) };
-    const section = route[0] === 'tags' ? 'people' : route[0];
+    const section = route[0] === 'tags' ? 'people' : route[0] === 'day' || route[0] === 'event' ? 'calendar' : route[0];
     document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('on', a.dataset.route === section));
     document.body.dataset.route = route[0];
-    const tab = TABS.find(t => t[0] === route[0]);
+    const tab = TABS.find(t => t[0] === section);
     $('top-title').textContent = route[0] === 'tags' ? 'Tags' : tab ? tab[1] : 'Life';
     try {
       if (route[0] === 'calendar') LF.Calendar.render(main, route.slice(1));
+      else if (route[0] === 'day') LF.Calendar.dayPage(main, route[1]);
+      else if (route[0] === 'event') LF.Events.page(main, route[1], route[2]);
       else if (route[0] === 'people') LF.People.render(main, route[1]);
       else if (route[0] === 'tags') LF.Tags.render(main, route[1]);
       else if (route[0] === 'gifts') LF.Gifts.render(main);
@@ -289,7 +292,13 @@ LF.App = (function () {
     if (part) requestAnimationFrame(() => { const el = body.querySelector('#set-' + part); if (el) el.scrollIntoView({ block: 'start' }); });
   }
 
-  return { start, settings, importVCard, importJSON, exportJSON };
+  // Goes back within the app, or to fallback when this page was the first one opened.
+  function back(fallback) {
+    if (moved) history.back();
+    else location.hash = fallback;
+  }
+
+  return { start, settings, importVCard, importJSON, exportJSON, back };
 })();
 
 LF.App.start();

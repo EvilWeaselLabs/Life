@@ -8,6 +8,7 @@ LF.Calendar = (function () {
   let view = localStorage.getItem('life.calView') || 'month';
   let cursor = D.today();
   let agendaBack = 0, agendaAhead = 90;
+  let slide = 0;
 
   const narrow = () => window.innerWidth < 700;
 
@@ -16,9 +17,11 @@ LF.Calendar = (function () {
     if (params[1] && D.valid(params[1])) cursor = params[1];
     localStorage.setItem('life.calView', view);
     main.className = 'view calendar cal-' + view;
-    const body = h('div', { class: 'cal-body' });
+    const body = h('div', { class: 'cal-body' + (slide ? (slide > 0 ? ' slide-l' : ' slide-r') : '') });
+    slide = 0;
     main.replaceChildren(toolbar(), body);
     ({ month, week, agenda, year })[view](body);
+    if (view !== 'agenda') LF.swipe(body, dir => { slide = dir; go(null, step(dir)); });
   }
 
   function go(v, d) {
@@ -26,14 +29,15 @@ LF.Calendar = (function () {
   }
 
   function title() {
+    const mon = m => narrow() ? D.MONTHS[m - 1].slice(0, 3) : D.MONTHS[m - 1];
     if (view === 'year') return String(D.year(cursor));
     if (view === 'week') {
       const [a, b] = weekRange();
-      if (D.month(a) === D.month(b)) return D.MONTHS[D.month(a) - 1] + ' ' + D.year(a);
+      if (D.month(a) === D.month(b)) return mon(D.month(a)) + ' ' + D.year(a);
       return D.MONTHS[D.month(a) - 1].slice(0, 3) + ' - ' + D.MONTHS[D.month(b) - 1].slice(0, 3) + ' ' + D.year(b);
     }
     if (view === 'agenda') return 'Agenda';
-    return D.MONTHS[D.month(cursor) - 1] + ' ' + D.year(cursor);
+    return mon(D.month(cursor)) + ' ' + D.year(cursor);
   }
 
   function step(dir) {
@@ -69,33 +73,57 @@ LF.Calendar = (function () {
     const end = D.add(start, weeks * 7 - 1);
     const map = LF.Occ.byDay(LF.Occ.between(start, end));
     const today = D.today();
-    const maxChips = narrow() ? 0 : 3;
-    const grid = h('div', { class: 'month-grid', style: 'grid-template-rows: auto repeat(' + weeks + ', 1fr)' },
-      weekCols().map(d => h('div', { class: 'dow', text: narrow() ? d[0] : d.slice(0, 3) })));
+    const small = narrow();
+    const maxChips = small ? 4 : 3;
+    const grid = h('div', { class: 'month-grid', style: 'grid-template-rows: auto repeat(' + weeks + ', minmax(0, 1fr))' },
+      weekCols().map(d => h('div', { class: 'dow', text: small ? d[0] : d.slice(0, 3) })));
     for (let i = 0; i < weeks * 7; i++) {
       const d = D.add(start, i);
       const list = map[d] || [];
-      const cell = h('div', { class: 'day' + (D.month(d) !== D.month(cursor) ? ' out' : '') + (d === today ? ' today' : '') + (d === cursor ? ' sel' : '') + (d < today ? ' past' : ''), tabindex: 0,
-        onclick: () => { cursor = d; go('month', d); },
+      const cell = h('div', { class: 'day' + (D.month(d) !== D.month(cursor) ? ' out' : '') + (d === today ? ' today' : '') + (d < today ? ' past' : ''), tabindex: 0, role: 'button',
+        'aria-label': D.fmt(d, 'day') + (list.length ? ', ' + list.length + (list.length === 1 ? ' item' : ' items') : ''),
+        onclick: () => { cursor = d; location.hash = '#/day/' + d; },
+        onkeydown: e => { if (e.key === 'Enter') { cursor = d; location.hash = '#/day/' + d; } },
         ondblclick: () => LF.Events.edit(null, { date: d }) },
         h('span', { class: 'day-num', text: D.day(d) }));
-      if (maxChips) {
-        list.slice(0, maxChips).forEach(o => cell.append(h('span', { class: 'chip-ev' + (o.kind === 'event' && !o.ev.startTime ? ' solid' : ''), style: '--c:' + o.colour, text: o.title, title: (o.kind === 'event' && o.ev.startTime ? D.time(o.ev.startTime) + ' ' : '') + o.title })));
-        if (list.length > maxChips) cell.append(h('span', { class: 'more', text: '+' + (list.length - maxChips) + ' more' }));
-      } else if (list.length) {
-        cell.append(h('span', { class: 'dots' }, list.slice(0, 4).map(o => h('i', { style: 'background:' + o.colour }))));
-      }
+      list.slice(0, maxChips).forEach(o => cell.append(h('span', { class: 'chip-ev' + (small ? ' fill' : o.kind === 'event' && !o.ev.startTime ? ' solid' : ''), style: '--c:' + o.colour, text: o.title, title: (o.kind === 'event' && o.ev.startTime ? D.time(o.ev.startTime) + ' ' : '') + o.title })));
+      if (list.length > maxChips) cell.append(h('span', { class: 'more', text: '+' + (list.length - maxChips) + (small ? '' : ' more') }));
       grid.append(cell);
     }
-    body.append(h('div', { class: 'month-wrap' }, grid, dayPanel(cursor, map[cursor] || [])));
+    if (small) body.append(monthStrip());
+    body.append(grid);
   }
 
-  function dayPanel(d, list) {
-    return h('div', { class: 'day-panel' },
-      h('div', { class: 'day-panel-head' },
-        h('div', null, h('div', { class: 'day-panel-title', text: D.fmt(d, 'day') }), h('div', { class: 'muted small', text: D.rel(d) })),
-        h('button', { class: 'icon-btn', html: LF.icon('plus'), 'aria-label': 'New event on this day', onclick: () => LF.Events.edit(null, { date: d }) })),
-      list.length ? h('div', { class: 'mini-list' }, list.map(o => LF.Events.row(o))) : h('p', { class: 'muted pad-s', text: 'Nothing planned.' }));
+  // Month pills for the year on show, for phones.
+  function monthStrip() {
+    const y = D.year(cursor), m = D.month(cursor);
+    const strip = h('div', { class: 'month-strip' }, D.MONTHS.map((name, i) =>
+      h('button', { class: i + 1 === m ? 'on' : '', text: name.slice(0, 3), onclick: () => go('month', D.make(y, i + 1, 1)) })));
+    requestAnimationFrame(() => {
+      const on = strip.querySelector('.on');
+      if (on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+    });
+    return strip;
+  }
+
+  // The full page for one day; swipe or the arrows move a day at a time.
+  function dayPage(main, d) {
+    if (!D.valid(d)) d = D.today();
+    cursor = d;
+    const list = LF.Occ.byDay(LF.Occ.between(d, d))[d] || [];
+    const today = D.today();
+    const move = n => location.replace('#/day/' + D.add(d, n));
+    main.className = 'view detail-page';
+    const body = h('div', { class: 'detail-body' },
+      h('div', { class: 'day-head' },
+        h('div', null, h('h1', { text: D.fmt(d, 'day') }), h('div', { class: 'muted', text: D.rel(d) + ' \u00b7 ' + D.year(d) })),
+        h('div', { class: 'cal-nav' },
+          h('button', { class: 'icon-btn', html: LF.icon('back'), 'aria-label': 'Previous day', onclick: () => move(-1) }),
+          h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next day', onclick: () => move(1) }),
+          h('button', { class: 'icon-btn', html: LF.icon('plus'), 'aria-label': 'New event on this day', onclick: () => LF.Events.edit(null, { date: d }) }))),
+      h('div', { class: 'card' }, list.length ? h('div', { class: 'mini-list' }, list.map(o => LF.Events.row(Object.assign({}, o, { past: d < today })))) : h('p', { class: 'muted pad-s', text: 'Nothing planned.' })));
+    main.replaceChildren(LF.backBar('#/calendar/month/' + d), body);
+    LF.swipe(body, move);
   }
 
   function weekRange() {
@@ -113,7 +141,7 @@ LF.Calendar = (function () {
     const timed = occ.filter(o => o.kind === 'event' && o.ev.startTime && o.end === o.date);
     const cols = 'grid-template-columns: 52px repeat(' + n + ', 1fr)';
     const head = h('div', { class: 'week-head', style: cols }, h('div'),
-      days.map(d => h('button', { class: 'week-day' + (d === today ? ' today' : ''), onclick: () => go('month', d) },
+      days.map(d => h('button', { class: 'week-day' + (d === today ? ' today' : ''), onclick: () => { location.hash = '#/day/' + d; } },
         h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) }))));
     const allRow = h('div', { class: 'week-allday', style: cols }, h('div', { class: 'gutter-label', text: 'all day' }),
       days.map(d => h('div', { class: 'allday-cell' }, allDay.filter(o => o.date <= d && o.end >= d).map(o =>
@@ -176,14 +204,14 @@ LF.Calendar = (function () {
       const mk = d.slice(0, 7);
       if (mk !== lastMonth) { lastMonth = mk; list.append(h('div', { class: 'agenda-month', text: D.fmt(d, 'my') })); }
       const dayEl = h('div', { class: 'agenda-day' + (d === today ? ' today' : '') + (d < today ? ' past' : '') },
-        h('button', { class: 'agenda-date', onclick: () => go('month', d) }, h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) })),
+        h('button', { class: 'agenda-date', onclick: () => { location.hash = '#/day/' + d; } }, h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) })),
         h('div', { class: 'agenda-items' }, items.length ? items.map(o => LF.Events.row(Object.assign({}, o, { past: d < today }))) : h('p', { class: 'muted small pad-s', text: 'Nothing planned today' })));
       if (!anchor && d >= cursor) anchor = dayEl;
       list.append(dayEl);
     }
     list.append(h('button', { class: 'load-more', text: 'Show more', onclick: () => { agendaAhead += 90; render(body.parentElement, []); } }));
     body.append(list);
-    if (anchor && !agendaBack) requestAnimationFrame(() => anchor.scrollIntoView({ block: 'start' }));
+    if (anchor && !agendaBack) requestAnimationFrame(() => { body.scrollTop += anchor.getBoundingClientRect().top - body.getBoundingClientRect().top - 50; });
   }
 
   function year(body) {
@@ -219,5 +247,5 @@ LF.Calendar = (function () {
 
   function setCursor(d) { cursor = d; }
 
-  return { render, go, setCursor, cursor: () => cursor, view: () => view };
+  return { render, dayPage, go, setCursor, cursor: () => cursor, view: () => view };
 })();

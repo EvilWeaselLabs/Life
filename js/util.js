@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.6';
+LF.VERSION = '1.7';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -275,6 +275,26 @@ LF.leadPicker = function (selected, onchange) {
   }
   box.lfValue = value;
   return box;
+};
+
+// A Back button for full pages; goes to fallback when the page was opened directly.
+LF.backBar = function (fallback) {
+  return LF.h('div', { class: 'back-bar' }, LF.h('button', { class: 'back-btn', onclick: () => LF.App.back(fallback) }, LF.iconEl('back', 20), LF.h('span', { text: 'Back' })));
+};
+
+// Calls onswipe(-1) for a swipe to the right and onswipe(1) for a swipe to the left.
+LF.swipe = function (el, onswipe) {
+  let x = 0, y = 0, on = false;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { on = false; return; }
+    on = true; x = e.touches[0].clientX; y = e.touches[0].clientY;
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!on) return;
+    on = false;
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) onswipe(dx < 0 ? 1 : -1);
+  }, { passive: true });
 };
 
 // Form field helpers for the editors.

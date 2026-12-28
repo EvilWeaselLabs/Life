@@ -1,6 +1,6 @@
 'use strict';
 
-// Events: the editor, the detail sheet and the row used in every list.
+// Events: the editor, the detail page and the row used in every list.
 LF.Events = (function () {
   const h = LF.h, D = LF.D;
   const REPEATS = [['', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['fortnightly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year']];
@@ -62,7 +62,22 @@ LF.Events = (function () {
   function open(o) {
     if (o.kind === 'birthday' || o.kind === 'date') { location.hash = '#/people/' + o.contact.id; return; }
     if (o.kind === 'holiday') { LF.toast(o.title + ', ' + D.fmt(o.date, 'long')); return; }
-    const ev = o.ev;
+    location.hash = '#/event/' + o.ev.id + '/' + o.date;
+  }
+
+  // The full page for one event on one date, with Back to where it was opened from.
+  function page(main, id, date) {
+    const fallback = '#/day/' + (D.valid(date) ? date : D.today());
+    main.className = 'view detail-page';
+    const ev = LF.Store.get('events', id);
+    if (!ev || !D.valid(date)) {
+      main.replaceChildren(LF.backBar(fallback), h('div', { class: 'detail-body' }, h('p', { class: 'muted', text: 'This event no longer exists.' })));
+      return;
+    }
+    const cals = LF.Store.calendarMap();
+    const o = LF.Occ.between(date, date).find(x => x.kind === 'event' && x.ev.id === id && x.date === date)
+      || { kind: 'event', ev, date, end: date, colour: (cals[ev.calendar] || cals.personal).colour };
+    const done = () => LF.App.back(fallback);
     const cal = LF.Store.calendarMap()[ev.calendar] || LF.Store.calendarMap().personal;
     const ppl = (ev.people || []).map(id => LF.Store.get('contacts', id)).filter(Boolean);
     const line = (icon, content) => h('div', { class: 'info-line' }, LF.iconEl(icon, 18), h('span', { class: 'info-value' }, content));
@@ -72,35 +87,35 @@ LF.Events = (function () {
       h('div', { class: 'card info' },
         repeatText(ev) ? line('repeat', repeatText(ev)) : null,
         ev.location ? line('pin', h('a', { href: 'https://maps.apple.com/?q=' + encodeURIComponent(ev.location), target: '_blank', rel: 'noopener', text: ev.location })) : null,
-        ppl.length ? line('people', ppl.map(c => h('a', { class: 'chip person-chip', href: '#/people/' + c.id, onclick: () => sheet.close() }, LF.avatar(c, 20), LF.People.name(c)))) : null,
+        ppl.length ? line('people', ppl.map(c => h('a', { class: 'chip person-chip', href: '#/people/' + c.id }, LF.avatar(c, 20), LF.People.name(c)))) : null,
         leadsOf(ev).length ? line('bell', LF.leadText(leadsOf(ev))) : null,
         line('calendar', cal ? cal.name : 'Personal')),
       ev.notes ? h('div', { class: 'card notes', text: ev.notes }) : null,
-      giftBlock(ev, o, () => sheet.close()),
+      giftBlock(ev, o),
       h('div', { class: 'confirm-row' },
-        h('button', { class: 'pill-btn ghost', text: 'Delete', onclick: () => removeAsk(ev, o.date, sheet) }),
-        h('button', { class: 'pill-btn', text: 'Edit', onclick: () => { sheet.close(); edit(ev); } })));
-    const sheet = LF.sheet.open({ title: '', body, cancel: 'Close' });
+        h('button', { class: 'pill-btn ghost', text: 'Delete', onclick: e => removeAsk(ev, o.date, done, e.currentTarget) }),
+        h('button', { class: 'pill-btn', text: 'Edit', onclick: () => edit(ev) })));
+    main.replaceChildren(LF.backBar(fallback), h('div', { class: 'detail-body' }, body));
   }
 
-  function giftBlock(ev, o, close) {
+  function giftBlock(ev, o) {
     const gifts = LF.Gifts.forEvent(ev, o.date);
     if (!ev.gift && !gifts.length) return null;
-    const add = () => { close(); LF.Gifts.edit(null, { eventId: ev.id, occasion: ev.title, year: D.year(o.date), contactIds: (ev.people || []).slice() }); };
+    const add = () => { LF.Gifts.edit(null, { eventId: ev.id, occasion: ev.title, year: D.year(o.date), contactIds: (ev.people || []).slice() }); };
     return h('div', { class: 'block-s' },
       h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add gift', onclick: add })),
       h('div', { class: 'card' }, gifts.length ? h('div', { class: 'gift-list' }, gifts.map(g => LF.Gifts.row(g, false))) : h('p', { class: 'muted small pad-s', text: 'No gift yet. Gift reminders: ' + LF.leadText(LF.settings().giftLead).toLowerCase() + '.' })));
   }
 
-  async function removeAsk(ev, date, sheet) {
+  async function removeAsk(ev, date, done, anchor) {
     if (ev.repeat && ev.repeat.freq) {
       LF.menu.open([
-        LF.menuItem('Delete only ' + D.fmt(date), () => { ev.skip = (ev.skip || []).concat(date); LF.Store.put('events', ev); sheet.close(); }),
-        LF.menuItem('Delete every time', () => { LF.Store.remove('events', ev.id); sheet.close(); }, 'danger')
-      ], sheet.box.querySelector('.confirm-row .ghost'));
+        LF.menuItem('Delete only ' + D.fmt(date), () => { ev.skip = (ev.skip || []).concat(date); LF.Store.put('events', ev); done(); }),
+        LF.menuItem('Delete every time', () => { LF.Store.remove('events', ev.id); done(); }, 'danger')
+      ], anchor);
       return;
     }
-    if (await LF.confirm('Delete ' + (ev.title || 'this event') + '?', 'Delete', true)) { LF.Store.remove('events', ev.id); sheet.close(); }
+    if (await LF.confirm('Delete ' + (ev.title || 'this event') + '?', 'Delete', true)) { LF.Store.remove('events', ev.id); done(); }
   }
 
   // Opens the editor; preset fills a new event (date, time, people).
@@ -203,5 +218,5 @@ LF.Events = (function () {
     return out;
   }
 
-  return { row, open, edit, when, reminders, repeatText, leadsOf };
+  return { row, open, page, edit, when, reminders, repeatText, leadsOf };
 })();
