@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.8';
+LF.VERSION = '1.9';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -35,6 +35,7 @@ LF.ICONS = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chat: '<path d="M4 20l1.4-4.2A8 8 0 1 1 8.2 18.6z"/><path d="M9.5 9.5c.3 2 2.4 4.2 4.8 4.8l.9-1.2 1.6.7-.4 1.4c-3.6.3-7.4-3.5-7.1-7.1l1.4-.4.7 1.6z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',

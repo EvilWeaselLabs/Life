@@ -54,6 +54,15 @@ LF.People = (function () {
     return list;
   }
 
+  // A number in the international form WhatsApp links need; a leading 0 is taken as a UK number.
+  function waNumber(value) {
+    const v = value.replace(/[^\d+]/g, '');
+    if (v.startsWith('+')) return v.slice(1);
+    if (v.startsWith('00')) return v.slice(2);
+    if (v.startsWith('0')) return '44' + v.slice(1);
+    return v;
+  }
+
   function sortKey(c) { return LF.fold((c.first || c.last ? (c.first || '') + ' ' + (c.last || '') : name(c)).trim()); }
 
   function render(main, id) {
@@ -69,6 +78,8 @@ LF.People = (function () {
 
   function renderList(pane, selected) {
     const search = h('input', { type: 'search', class: 'search-input', placeholder: 'Search people', value: query, autocomplete: 'off', spellcheck: 'false' });
+    const clear = h('button', { type: 'button', class: 'search-clear', html: LF.icon('close', 16), 'aria-label': 'Clear search', hidden: !query, onclick: () => { search.value = ''; query = ''; clear.hidden = true; fill(); search.focus(); } });
+    const strip = h('div', { class: 'letter-strip', 'aria-hidden': 'true' });
     const rows = h('div', { class: 'rows' });
     const chips = h('div', { class: 'chips' });
     const fill = () => {
@@ -80,11 +91,12 @@ LF.People = (function () {
       }
       let letter = null;
       const today = D.today();
+      const letters = [];
       for (const c of list) {
         if (sort === 'name') {
           const l = (sortKey(c)[0] || '#').toUpperCase();
           const L = /[A-Z]/.test(l) ? l : '#';
-          if (L !== letter) { letter = L; rows.append(h('div', { class: 'row-letter', text: L })); }
+          if (L !== letter) { letter = L; letters.push(L); rows.append(h('div', { class: 'row-letter', text: L, 'data-letter': L })); }
         }
         const nb = LF.Occ.nextBirthday(c, today);
         const sub = sort === 'birthday' && nb ? D.fmt(nb.date, 'dm') + ' \u00b7 ' + D.rel(nb.date) + (nb.age != null ? ' \u00b7 ' + nb.age : '')
@@ -95,16 +107,32 @@ LF.People = (function () {
           nb && nb.days <= 14 ? h('span', { class: 'badge', style: 'color:' + LF.Store.calendarMap().birthdays.colour, html: LF.icon('cake', 16) }) : null,
           c.favourite ? h('span', { class: 'fav', html: LF.icon('star', 14) }) : null));
       }
+      strip.replaceChildren(...(letters.length > 1 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(L => h('span', { text: L, class: letters.includes(L) ? '' : 'none' })) : []));
     };
+    // Jumps to the first group at or after the letter under the finger.
+    const jump = e => {
+      const t = e.touches ? e.touches[0] : e;
+      const el = document.elementFromPoint(strip.getBoundingClientRect().left + strip.offsetWidth / 2, t.clientY);
+      if (!el || el.parentElement !== strip) return;
+      const order = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#';
+      const groups = [...rows.querySelectorAll('.row-letter')];
+      const target = groups.find(g => order.indexOf(g.dataset.letter) >= order.indexOf(el.textContent)) || groups[groups.length - 1];
+      if (!target) return;
+      const top = document.getElementById('topbar').offsetHeight;
+      window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - top);
+    };
+    strip.addEventListener('touchstart', e => { e.preventDefault(); jump(e); }, { passive: false });
+    strip.addEventListener('touchmove', e => { e.preventDefault(); jump(e); }, { passive: false });
+    strip.addEventListener('click', jump);
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)),
       h('button', { class: 'chip chip-add', html: LF.icon('plus', 14), title: 'New tag', 'aria-label': 'New tag', onclick: () => LF.Tags.create() }));
-    search.addEventListener('input', () => { query = search.value; fill(); });
+    search.addEventListener('input', () => { query = search.value; clear.hidden = !query; fill(); });
     const sortSel = LF.select(sort, [['name', 'Name'], ['birthday', 'Next birthday'], ['recent', 'Recently added']], { class: 'mini-select', 'aria-label': 'Sort', onchange: e => { sort = e.target.value; fill(); } });
     pane.append(
       h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
-      search, chips, rows);
+      h('div', { class: 'search-wrap' }, search, clear), chips, rows, strip);
     fill();
   }
 
@@ -116,6 +144,7 @@ LF.People = (function () {
     const phone = (c.phones || []).find(p => p.value);
     const email = (c.emails || []).find(p => p.value);
     if (phone) quick.push(h('a', { class: 'quick', href: 'tel:' + phone.value.replace(/[^\d+]/g, '') }, LF.iconEl('phone', 20), 'Call'));
+    if (phone) quick.push(h('a', { class: 'quick', href: 'https://wa.me/' + waNumber(phone.value), target: '_blank', rel: 'noopener' }, LF.iconEl('chat', 20), 'WhatsApp'));
     if (phone) quick.push(h('a', { class: 'quick', href: 'sms:' + phone.value.replace(/[^\d+]/g, '') }, LF.iconEl('note', 20), 'Message'));
     if (email) quick.push(h('a', { class: 'quick', href: 'mailto:' + email.value }, LF.iconEl('mail', 20), 'Email'));
     quick.push(h('button', { class: 'quick', onclick: () => LF.Events.edit(null, { people: [c.id] }) }, LF.iconEl('calendar', 20), 'Plan'));
