@@ -97,7 +97,7 @@ LF.Calendar = (function () {
   // Month pills for the year on show, for phones.
   function monthStrip() {
     const y = D.year(cursor), m = D.month(cursor);
-    const strip = h('div', { class: 'month-strip' }, D.MONTHS.map((name, i) =>
+    const strip = h('div', { class: 'month-strip', 'data-noswipe': '' }, D.MONTHS.map((name, i) =>
       h('button', { class: i + 1 === m ? 'on' : '', text: name.slice(0, 3), onclick: () => go('month', D.make(y, i + 1, 1)) })));
     requestAnimationFrame(() => {
       const on = strip.querySelector('.on');

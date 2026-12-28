@@ -147,7 +147,9 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 5px;
 .version { font-size: 11px; color: var(--faint); padding: 0 8px; }
 
 #topbar, #tabbar { display: none; }
-#main { margin-left: var(--side); min-height: 100vh; }
+#main { margin-left: var(--side); min-height: 100vh; overflow-x: clip; }
+/* The page never scrolls sideways, so a sliding month cannot widen it. */
+html, body { overflow-x: clip; overscroll-behavior-x: none; }
 
 @media (max-width: 899px) {
   #sidebar { display: none; }

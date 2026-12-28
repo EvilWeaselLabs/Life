@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.17';
+LF.VERSION = '1.18';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -287,12 +287,32 @@ LF.backBar = function (fallback) {
 
 // Calls onswipe(-1) for a swipe to the right and onswipe(1) for a swipe to the left, by touch or two-finger trackpad.
 LF.swipe = (function () {
-  // One move per trackpad gesture, kept across redraws: the trackpad keeps sending events while it glides, so wait for a pause.
-  let sum = 0, used = false, quiet = 0;
+  // One trackpad listener on the window, for whichever view is showing: after a redraw the browser can keep sending wheel events to the removed element until the pointer moves.
+  let current = null, sum = 0, used = false, quiet = 0, last = 0;
+  // A horizontal list that scrolls by itself, such as the month pills, never swipes the view.
+  const own = t => t && t.closest && t.closest('[data-noswipe]');
+  window.addEventListener('wheel', e => {
+    if (!current || !current.el.isConnected) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || own(e.target)) return;
+    const r = current.el.getBoundingClientRect();
+    const inside = current.el.contains(e.target) || !e.target.isConnected || (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+    if (!inside) return;
+    e.preventDefault();
+    const size = Math.abs(e.deltaX);
+    // A sudden rise after the glide has slowed is a new swipe.
+    if (used && last < 8 && size > last * 2 + 6) { used = false; sum = 0; }
+    last = size;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => { sum = 0; used = false; last = 0; }, 250);
+    if (used) return;
+    sum += e.deltaX;
+    if (Math.abs(sum) > 60) { used = true; current.onswipe(sum > 0 ? 1 : -1); }
+  }, { passive: false });
   return function (el, onswipe) {
+    current = { el, onswipe };
     let x = 0, y = 0, on = false;
     el.addEventListener('touchstart', e => {
-      if (e.touches.length !== 1) { on = false; return; }
+      if (e.touches.length !== 1 || own(e.target)) { on = false; return; }
       on = true; x = e.touches[0].clientX; y = e.touches[0].clientY;
     }, { passive: true });
     el.addEventListener('touchend', e => {
@@ -301,15 +321,6 @@ LF.swipe = (function () {
       const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) onswipe(dx < 0 ? 1 : -1);
     }, { passive: true });
-    el.addEventListener('wheel', e => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      clearTimeout(quiet);
-      quiet = setTimeout(() => { sum = 0; used = false; }, 250);
-      if (used) return;
-      sum += e.deltaX;
-      if (Math.abs(sum) > 60) { used = true; onswipe(sum > 0 ? 1 : -1); }
-    }, { passive: false });
   };
 })();
 
