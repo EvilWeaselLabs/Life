@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.35';
+LF.VERSION = '1.36';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -398,6 +398,8 @@ LF.sortable = function (box, opts) {
     LF.haptic();
     // Scrolls the page while held near the top or bottom edge.
     scroller = setInterval(() => {
+      // A held item the page has redrawn away has nothing left to move.
+      if (!drag.el.isConnected) { end(); return; }
       const edge = drag.y < 70 ? -1 : drag.y > innerHeight - 90 ? 1 : 0;
       if (edge) { scrollBy(0, edge * 12); move(drag.y); }
     }, 16);
@@ -443,7 +445,7 @@ LF.sortable = function (box, opts) {
       d.el.classList.remove('dragging');
       box.classList.remove('sorting');
       for (const o of items()) { o.style.transition = ''; o.style.transform = ''; }
-      if (to !== d.from) opts.drop(d.from, to);
+      if (to !== d.from && d.el.isConnected) opts.drop(d.from, to);
     }, 200);
     return true;
   }
@@ -453,10 +455,12 @@ LF.sortable = function (box, opts) {
     if (!drag && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) { begin(); getSelection().removeAllRanges(); }
     if (drag) { e.preventDefault(); move(e.clientY); }
   };
-  const mup = () => {
+  const mup = e => {
     removeEventListener('pointermove', mmove);
     removeEventListener('pointerup', mup);
-    if (end()) { skipClick = true; setTimeout(() => { skipClick = false; }, 0); }
+    removeEventListener('pointercancel', mup);
+    removeEventListener('blur', mup);
+    if (end() && e.type === 'pointerup') { skipClick = true; setTimeout(() => { skipClick = false; }, 0); }
   };
   box.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse' || e.button) return;
@@ -465,7 +469,12 @@ LF.sortable = function (box, opts) {
     start = { el, x: e.clientX, y: e.clientY };
     addEventListener('pointermove', mmove);
     addEventListener('pointerup', mup);
+    // A cancelled pointer or a window losing focus also ends the drag, as no pointerup follows.
+    addEventListener('pointercancel', mup);
+    addEventListener('blur', mup);
   });
+  // The browser's own drag of a photo or link would cancel the pointer.
+  box.addEventListener('dragstart', e => e.preventDefault());
   box.addEventListener('click', e => { if (skipClick) { e.preventDefault(); e.stopPropagation(); skipClick = false; } }, true);
   // Touch: a drag starts after holding still; moving first scrolls as usual.
   box.addEventListener('touchstart', e => {
