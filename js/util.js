@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.11';
+LF.VERSION = '1.12';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -308,6 +308,19 @@ LF.swipe = (function () {
       sum += e.deltaX;
       if (Math.abs(sum) > 60) { used = true; onswipe(sum > 0 ? 1 : -1); }
     }, { passive: false });
+  };
+})();
+
+// A short buzz: vibrate where the browser allows it, else tap a hidden switch, which iPhone Safari answers with a haptic.
+LF.haptic = (function () {
+  let label = null;
+  return function () {
+    if (navigator.vibrate) { navigator.vibrate(8); return; }
+    if (!label) {
+      label = LF.h('label', { class: 'haptic', 'aria-hidden': 'true' }, LF.h('input', { type: 'checkbox', switch: true, tabindex: -1 }));
+      document.body.append(label);
+    }
+    label.click();
   };
 })();
 

@@ -3,6 +3,7 @@
 // Contacts: the list, one person's page and the editor.
 LF.People = (function () {
   const h = LF.h, D = LF.D;
+  let followers = null;
   const LABELS = {
     phones: ['Mobile', 'Home', 'Work', 'Other'],
     emails: ['Personal', 'Work', 'Other'],
@@ -108,27 +109,82 @@ LF.People = (function () {
           c.favourite ? h('span', { class: 'fav', html: LF.icon('star', 14) }) : null));
       }
       strip.replaceChildren(...(letters.length > 1 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(L => h('span', { text: L, class: letters.includes(L) ? '' : 'none' })) : []));
+      lit = '';
+      requestAnimationFrame(follow);
     };
-    // Jumps to the first group at or after the letter under the finger or pointer.
-    const jump = e => {
-      const el = document.elementFromPoint(strip.getBoundingClientRect().left + strip.offsetWidth / 2, e.clientY);
-      if (!el || el.parentElement !== strip) return;
-      const order = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#';
+    const ORDER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#';
+    const scrollsInside = () => pane.scrollHeight > pane.clientHeight + 1 && getComputedStyle(pane).overflowY === 'auto';
+    const viewTop = () => scrollsInside() ? pane.getBoundingClientRect().top : document.getElementById('topbar').offsetHeight;
+    let lit = '', sliding = false, wheelSum = 0, quiet = 0;
+    // Lights one letter of the strip; big while sliding.
+    const light = (L, buzz) => {
+      if (L === lit) return;
+      lit = L;
+      for (const sp of strip.children) sp.classList.toggle('on', sp.textContent === L);
+      if (buzz) LF.haptic();
+    };
+    // Scrolls to the first group at or after the letter.
+    const jumpTo = L => {
       const groups = [...rows.querySelectorAll('.row-letter')];
-      const target = groups.find(g => order.indexOf(g.dataset.letter) >= order.indexOf(el.textContent)) || groups[groups.length - 1];
+      const target = groups.find(g => ORDER.indexOf(g.dataset.letter) >= ORDER.indexOf(L)) || groups[groups.length - 1];
       if (!target) return;
-      if (getComputedStyle(pane).overflowY === 'auto') pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-      else window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - document.getElementById('topbar').offsetHeight);
+      const by = target.getBoundingClientRect().top - viewTop();
+      if (scrollsInside()) pane.scrollTop += by;
+      else window.scrollTo(0, window.scrollY + by);
     };
-    let sliding = false;
+    const letterAt = y => {
+      const box = strip.getBoundingClientRect();
+      const spans = [...strip.children];
+      if (!spans.length) return '';
+      const first = spans[0].getBoundingClientRect(), last = spans[spans.length - 1].getBoundingClientRect();
+      const i = Math.floor((Math.min(Math.max(y, first.top), last.bottom - 1) - first.top) / ((last.bottom - first.top) / spans.length));
+      return box.height ? spans[Math.min(spans.length - 1, Math.max(0, i))].textContent : '';
+    };
+    const slideTo = y => { const L = letterAt(y); if (L && L !== lit) { light(L, true); jumpTo(L); } };
+    // Lights the letter of the group at the top of the list as it scrolls.
+    const follow = () => {
+      if (sliding || !strip.isConnected) return;
+      const top = viewTop() + 4;
+      let cur = '';
+      for (const g of rows.querySelectorAll('.row-letter')) { if (g.getBoundingClientRect().top <= top) cur = g.dataset.letter; else break; }
+      light(cur || (rows.querySelector('.row-letter') || {}).dataset?.letter || '');
+    };
     strip.addEventListener('pointerdown', e => {
       sliding = true;
-      jump(e);
+      strip.classList.add('sliding');
+      lit = '';
+      slideTo(e.clientY);
       try { strip.setPointerCapture(e.pointerId); } catch (err) { /* Not every pointer can be captured. */ }
     });
-    strip.addEventListener('pointermove', e => { if (sliding) jump(e); });
-    strip.addEventListener('pointerup', () => { sliding = false; });
-    strip.addEventListener('pointercancel', () => { sliding = false; });
+    strip.addEventListener('pointermove', e => { if (sliding) slideTo(e.clientY); });
+    const stop = () => { if (!sliding) return; sliding = false; strip.classList.remove('sliding'); };
+    strip.addEventListener('pointerup', stop);
+    strip.addEventListener('pointercancel', stop);
+    // Stops the page scrolling under a finger on the strip.
+    strip.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    // Scrolling over the strip steps through the letters that have people.
+    strip.addEventListener('wheel', e => {
+      e.preventDefault();
+      const have = [...rows.querySelectorAll('.row-letter')].map(g => g.dataset.letter);
+      if (!have.length) return;
+      strip.classList.add('sliding');
+      clearTimeout(quiet);
+      quiet = setTimeout(() => { wheelSum = 0; strip.classList.remove('sliding'); }, 600);
+      wheelSum += e.deltaY;
+      if (Math.abs(wheelSum) < 40) return;
+      const step = wheelSum > 0 ? 1 : -1;
+      wheelSum = 0;
+      const i = Math.max(0, have.indexOf(lit));
+      const L = have[Math.min(have.length - 1, Math.max(0, (have.includes(lit) ? i + step : 0)))];
+      sliding = true;
+      light(L, true);
+      jumpTo(L);
+      requestAnimationFrame(() => { sliding = false; });
+    }, { passive: false });
+    if (followers) { window.removeEventListener('scroll', followers); }
+    followers = follow;
+    window.addEventListener('scroll', follow, { passive: true });
+    pane.addEventListener('scroll', follow, { passive: true });
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)),
