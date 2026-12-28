@@ -58,9 +58,8 @@ Before a change the server copies the data file into `backups/` at most once an 
 | --- | --- |
 | `port` | A free port on the Pi |
 | `data` | The folder for `life.json` and `backups/`; keep it outside the repository |
-| `serve_app` | `true` to serve the Life app itself from the Pi as well |
+| `serve_app` | `true` to serve the Life app from the Pi; devices sync only with the server their copy of the app came from |
 | `path` | A path the app lives under when it shares the Pi's address with something else, such as `/life`; empty otherwise |
-| `apps` | Other web addresses whose pages may use the server, such as a GitHub Pages copy of the app, with no path or slash at the end |
 | `hosts` | The Pi's full Tailscale name, such as `your-pi.your-network.ts.net` |
 
 3. Run it: `python3 server/life_server.py`. To start it with the Pi, copy `server/life.service` to `/etc/systemd/system/`, change the user and paths if needed, then `sudo systemctl enable --now life`.
@@ -71,8 +70,7 @@ Before a change the server copies the data file into `backups/` at most once an 
 ### Using it
 
 - To share the Pi's address with another site, set `path` to `/life` and run `sudo tailscale serve --bg --set-path=/life http://127.0.0.1:8820`.
-- With `serve_app` on, open `https://your-pi.your-network.ts.net` (plus the path, if set) on each device. The app finds the server by itself. On iPhone, tap Share, then Add to Home Screen.
-- With the app hosted somewhere else, open Settings, Life server, and type the Pi's address once on each device.
+- Open `https://your-pi.your-network.ts.net` (plus the path, if set) on each device. The app finds the server by itself, and keeps working offline once opened. On iPhone, tap Share, then Add to Home Screen; on a Mac in Safari, File, then Add to Dock.
 
 The dot beside the menu shows the state: green synced, amber syncing, grey not reachable (changes are kept), red a problem (tap it for details).
 
@@ -123,8 +121,8 @@ One JSON document, made to be easy to read by people and by tools (a local AI mo
 ## Running it
 
 - Locally: `python3 -m http.server 8793 -d Life` and open http://localhost:8793. Over plain HTTP the offline cache is off, so changes to the files show on the next reload.
-- From a Life server with `serve_app` on (above).
-- On any static HTTPS host, such as GitHub Pages. The folder holds only the app code, never any data.
+- From a Life server (above), which is the only way it syncs.
+- On any static HTTPS host. That copy keeps its data on each device only.
 
 Over HTTPS the app works offline once it has been opened. When the hosted copy changes, the next launch with a connection downloads the new version in the background and the launch after that uses it. With each change, bump `LF.VERSION` in `js/util.js` and `CACHE` in `sw.js`; devices only download a new version when `sw.js` changes.
 
