@@ -330,7 +330,7 @@ LF.People = (function () {
     const box = h('div', { class: 'multi' });
     const list = h('div');
     const addRow = (it, focus) => {
-      const labelSel = h('input', { type: 'text', class: 'multi-label', value: (key === 'relations' ? LF.Connections.editLabel(it.label) : it.label) || LABELS[key][0], list: 'labels-' + key, 'aria-label': 'Label' });
+      const labelSel = labelField(key, (key === 'relations' ? LF.Connections.editLabel(it.label) : it.label) || LABELS[key][0]);
       let valueEl;
       if (key === 'dates') valueEl = dateInput(it.date || '');
       else if (key === 'relations') valueEl = relationInput(it);
@@ -349,9 +349,31 @@ LF.People = (function () {
     };
     (items && items.length ? items : opts.open ? [{}] : []).forEach(it => addRow(it));
     box.append(h('div', { class: 'multi-title', text: title }), list,
-      h('datalist', { id: 'labels-' + key }, LABELS[key].map(l => h('option', { value: l }))),
       h('button', { type: 'button', class: 'add-line', onclick: () => addRow({}, true) }, LF.iconEl('plus', 16), 'Add ' + opts.noun));
     box.lfRead = () => [...list.children].map(r => r.lfRead()).filter(Boolean);
+    return box;
+  }
+
+  // A label picked from the usual ones and those used on any contact, or typed after choosing New label.
+  function labelField(key, value) {
+    const fix = l => key === 'relations' ? LF.Connections.editLabel(l) : l;
+    const seen = new Set(), labels = [];
+    const add = l => { l = (fix(l) || '').trim(); if (l && !seen.has(l.toLowerCase())) { seen.add(l.toLowerCase()); labels.push(l); } };
+    LABELS[key].forEach(add);
+    LF.Store.all('contacts').forEach(c => (c[key] || []).forEach(x => add(x.label)));
+    add(value);
+    const NEW = ':new';
+    const sel = LF.select(value, labels.map(l => [l, l]).concat([[NEW, 'New label\u2026']]), { 'aria-label': 'Label' });
+    const txt = LF.input('', { placeholder: 'Label', autocapitalize: 'words', 'aria-label': 'New label' });
+    const box = h('div', { class: 'multi-label' }, sel, txt);
+    txt.hidden = true;
+    let last = sel.value;
+    sel.onchange = () => {
+      if (sel.value !== NEW) { last = sel.value; return; }
+      sel.hidden = true; txt.hidden = false; txt.value = ''; txt.focus();
+    };
+    txt.onblur = () => { if (!txt.value.trim()) { sel.value = last; sel.hidden = false; txt.hidden = true; } };
+    Object.defineProperty(box, 'value', { get: () => txt.hidden ? sel.value : txt.value });
     return box;
   }
 
