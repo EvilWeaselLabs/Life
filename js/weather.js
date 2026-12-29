@@ -245,11 +245,24 @@ LF.Weather = (function () {
     LF.swipe(page, go);
   }
 
+  // Today's weather in brief: temperature, conditions and the rain outlook, opening the Weather tab.
+  function brief() {
+    const f = forecast(), d = D.today(), list = hours(d);
+    if (!f || !f.current || !list) return line(d);
+    const code = f.current.weather_code, old = Date.now() - f.at > OLD_MS;
+    return h('a', { class: 'wx-brief', href: '#/weather', title: 'Weather in ' + place().name },
+      symbol(code, 30, f.current.is_day === 0),
+      h('span', { class: 'wx-brief-text' },
+        h('span', { class: 'wx-brief-top' }, h('b', { text: Math.round(f.current.temperature_2m) + '\u00b0' }), h('span', { text: kind(code)[1] }),
+          old ? h('span', { class: 'wx-old', text: 'from ' + D.time(D.pad(new Date(f.at).getHours()) + ':' + D.pad(new Date(f.at).getMinutes())) }) : null),
+        h('span', { class: 'wx-brief-outlook', text: outlook(list, d) })));
+  }
+
   function start() {
     refresh();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
     setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 15 * 60000);
   }
 
-  return { start, refresh, find, line, badge, place, render, townField };
+  return { start, refresh, find, line, badge, brief, place, render, townField };
 })();
