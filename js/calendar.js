@@ -238,7 +238,7 @@ LF.Calendar = (function () {
       box.append(h('a', { class: 'occ-row bday-row' + (o.date < today ? ' past' : '') + (o.date === today ? ' today' : ''), href: '#/people/' + o.contact.id },
         h('span', { class: 'occ-date' }, h('b', { text: D.day(o.date) }), h('span', { text: D.DAYS[D.weekday(o.date)].slice(0, 3) })),
         LF.avatar(o.contact, 36),
-        h('span', { class: 'person-text' }, LF.People.nameEl(o.contact), h('span', { class: 'person-sub', text: what + ' \u00b7 ' + D.rel(o.date) })),
+        h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: LF.People.nickFirst(o.contact) }), h('span', { class: 'person-sub', text: what + ' \u00b7 ' + D.rel(o.date) })),
         h('span', { class: 'bday-icon', style: 'color:' + o.colour, html: LF.icon(o.kind === 'birthday' ? 'cake' : 'heart', 18) })));
     }
     if (!list.length) box.append(h('p', { class: 'muted pad', text: 'No birthdays or dates in these twelve months. Add a birthday on someone\u2019s page, or turn on the Birthdays and dates calendar.' }));

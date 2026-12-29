@@ -145,9 +145,9 @@ LF.Occ = (function () {
     }
     if (!(cals.birthdays && cals.birthdays.hidden)) {
       for (const c of LF.Store.all('contacts')) {
-        if (c.birthday) yearly(c.birthday, from, to, (d, years) => out.push({ kind: 'birthday', id: 'b-' + c.id + '@' + d, title: LF.People.name(c), date: d, end: d, start: '', colour: cals.birthdays.colour, cal: 'birthdays', contact: c, age: years }));
+        if (c.birthday) yearly(c.birthday, from, to, (d, years) => out.push({ kind: 'birthday', id: 'b-' + c.id + '@' + d, title: LF.People.nickFirst(c), date: d, end: d, start: '', colour: cals.birthdays.colour, cal: 'birthdays', contact: c, age: years }));
         for (const x of c.dates || []) {
-          if (x.date) yearly(x.date, from, to, (d, years) => out.push({ kind: 'date', id: 'd-' + c.id + '-' + x.date + '@' + d, title: LF.People.name(c) + ': ' + (x.label || 'Date'), label: x.label || 'Date', date: d, end: d, start: '', colour: cals.birthdays.colour, cal: 'birthdays', contact: c, age: years }));
+          if (x.date) yearly(x.date, from, to, (d, years) => out.push({ kind: 'date', id: 'd-' + c.id + '-' + x.date + '@' + d, title: LF.People.nickFirst(c) + ': ' + (x.label || 'Date'), label: x.label || 'Date', date: d, end: d, start: '', colour: cals.birthdays.colour, cal: 'birthdays', contact: c, age: years }));
         }
       }
     }

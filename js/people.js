@@ -28,6 +28,11 @@ LF.People = (function () {
 
   function shortName(c) { return c.nickname || c.first || name(c); }
 
+  // The name for a birthday or other yearly date: any nickname first, then the full name.
+  function nickFirst(c) {
+    return c.nickname && (c.first || c.last) && c.nickname !== c.first ? c.nickname + ' (' + name(c) + ')' : name(c);
+  }
+
   // The name for a list row, with any nickname after it in quotes.
   function nameEl(c, cls) {
     const nick = c.nickname && (c.first || c.last) && c.nickname !== c.first ? c.nickname : '';
@@ -636,5 +641,5 @@ LF.People = (function () {
     return box;
   }
 
-  return { render, edit, name, shortName, nameEl, fullName, tags, picker, birthdayText, haystack, dateInput, sortKey };
+  return { render, edit, name, shortName, nickFirst, nameEl, fullName, tags, picker, birthdayText, haystack, dateInput, sortKey };
 })();

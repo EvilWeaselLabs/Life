@@ -38,7 +38,7 @@ LF.Gifts = (function () {
     return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : who(a).localeCompare(who(b)));
   }
 
-  function who(o) { return o.ev ? o.name : LF.People.name(o.contact); }
+  function who(o) { return o.ev ? o.name : LF.People.nickFirst(o.contact); }
 
   // Gifts for one day of an event; a repeating event matches by year.
   function forEvent(ev, date) {
