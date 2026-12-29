@@ -245,12 +245,17 @@ LF.People = (function () {
     for (const p of c.links || []) if (p.value) line('link', p.label || 'Link', p.value, /^https?:/.test(p.value) ? p.value : 'https://' + p.value);
     if (c.birthday) line('cake', 'Birthday', birthdayText(c.birthday), nb ? '#/day/' + nb.date : null);
     for (const x of c.dates || []) if (x.date) line('heart', x.label || 'Date', birthdayText(x.date));
+    // Connections grouped by label: partners, parents, siblings, children, then the rest by label.
+    const conns = [];
     for (const r of c.relations || []) {
       const other = r.contactId ? LF.Store.get('contacts', r.contactId) : null;
-      if (other) line('people', LF.Connections.phrase(r.label, true), name(other), '#/people/' + other.id);
-      else if (r.name) line('people', LF.Connections.phrase(r.label, true), r.name);
+      if (other) conns.push({ label: LF.Connections.phrase(r.label, true), value: name(other), href: '#/people/' + other.id });
+      else if (r.name) conns.push({ label: LF.Connections.phrase(r.label, true), value: r.name });
     }
-    for (const x of LF.Connections.incoming(c)) if (!(c.relations || []).some(r => r.contactId === x.other.id)) line('people', LF.Connections.phrase(x.label, false), name(x.other), '#/people/' + x.other.id);
+    for (const x of LF.Connections.incoming(c)) if (!(c.relations || []).some(r => r.contactId === x.other.id)) conns.push({ label: LF.Connections.phrase(x.label, false), value: name(x.other), href: '#/people/' + x.other.id });
+    const rank = l => ['partner', 'parent', 'sibling', 'child'].indexOf(LF.Connections.kind(l)) + 1 || 5;
+    conns.sort((a, b) => rank(a.label) - rank(b.label) || a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
+    for (const x of conns) line('people', x.label, x.value, x.href);
     if ((c.relations || []).length || LF.Connections.incoming(c).length) line('network', 'Connections', 'See the diagram', '#/connections/' + c.id);
     if (c.howMet) line('star', 'How we met', c.howMet);
 

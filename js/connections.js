@@ -486,5 +486,5 @@ LF.Connections = (function () {
     });
   }
 
-  return { render, incoming, suggest, phrase, editLabel };
+  return { render, incoming, suggest, phrase, editLabel, kind };
 })();
