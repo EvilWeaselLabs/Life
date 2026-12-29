@@ -15,6 +15,10 @@ LF.People = (function () {
   let query = '';
   let tag = '';
   let sort = 'name';
+  // The person the list scrolls to on its next draw, such as the one after someone just deleted.
+  let landOn = '';
+  // How far the list was scrolled, to come back to after opening someone.
+  let listY = 0;
 
   function name(c) {
     if (!c) return '';
@@ -122,11 +126,21 @@ LF.People = (function () {
       }
       strip.replaceChildren(...(letters.length > 1 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(L => h('span', { text: L, class: letters.includes(L) ? '' : 'none' })) : []));
       lit = '';
+      const land = landOn && rows.querySelector('a[href="#/people/' + landOn + '"]');
+      landOn = '';
+      if (!land && LF.App.from().startsWith('#/people') && listY) pane.scrollTop = listY;
+      if (land) {
+        const head = land.previousElementSibling && land.previousElementSibling.classList.contains('row-letter') ? land.previousElementSibling : null;
+        const by = (head || land).getBoundingClientRect().top - viewTop() - (head ? 0 : 8);
+        if (scrollsInside()) pane.scrollTop += by;
+        else window.scrollTo(0, window.scrollY + by);
+      }
       requestAnimationFrame(follow);
     };
     const ORDER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#';
     const scrollsInside = () => pane.scrollHeight > pane.clientHeight + 1 && getComputedStyle(pane).overflowY === 'auto';
-    const viewTop = () => scrollsInside() ? pane.getBoundingClientRect().top : document.getElementById('topbar').offsetHeight;
+    // The top of the visible rows, below the list's fixed top.
+    const viewTop = () => Math.max(scrollsInside() ? pane.getBoundingClientRect().top : document.getElementById('topbar').offsetHeight, top.isConnected ? top.getBoundingClientRect().bottom : 0);
     let lit = '', sliding = false, wheelSum = 0, quiet = 0;
     // Lights one letter of the strip; big while sliding.
     const light = (L, buzz) => {
@@ -197,6 +211,7 @@ LF.People = (function () {
     followers = follow;
     window.addEventListener('scroll', follow, { passive: true });
     pane.addEventListener('scroll', follow, { passive: true });
+    pane.addEventListener('scroll', () => { if (pane.getClientRects().length) listY = pane.scrollTop; }, { passive: true });
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)));
@@ -482,6 +497,8 @@ LF.People = (function () {
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete ' + name(c), onclick: async () => {
         if (await LF.confirm('Delete ' + name(c) + ' and the gifts that are only for them? Events and shared gifts stay, without them.', 'Delete', true)) {
+          const list = filtered(), at = list.findIndex(x => x.id === c.id);
+          landOn = at < 0 ? '' : (list[at + 1] || list[at - 1] || {}).id || '';
           LF.undoable('Deleted ' + name(c), () => LF.Store.remove('contacts', c.id));
           sheet.close();
           location.hash = '#/people';

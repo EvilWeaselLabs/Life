@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.62';
+LF.VERSION = '1.63';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -106,7 +106,7 @@ LF.undoable = function (message, fn) {
     if (!now || JSON.stringify(now) !== was) back.push([t, JSON.parse(was)]);
   }
   if (!back.length) return;
-  LF.toast(message, 8000, false, { label: 'Undo', fn: () => { for (const [t, r] of back) LF.Store.put(t, r); LF.toast('Put back'); } });
+  LF.toast(message, 5000, false, { label: 'Undo', fn: () => { for (const [t, r] of back) LF.Store.put(t, r); LF.toast('Put back'); } });
 };
 
 LF.uid = function () {
