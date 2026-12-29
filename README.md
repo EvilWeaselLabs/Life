@@ -40,7 +40,7 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 
 The data lives in the browser's own storage (IndexedDB) on each device. Each device, browser and web address has its own copy. Settings has:
 
-- Export a backup: downloads `life-<date>.json`.
+- Export a backup: downloads `life-<date>-<time>.json`, such as `life-2026-12-29-143205.json`, so several exports on one day each keep their own file.
 - Restore or merge a backup: Merge keeps the newest version of each person, event and gift from both copies; Replace throws away what is on the device first.
 - Data file (Chrome and Edge on a laptop): choose a JSON file and the app saves a copy to it after every change.
 - Life server: see below.

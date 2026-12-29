@@ -234,7 +234,8 @@ LF.App = (function () {
   }
 
   function exportJSON() {
-    LF.download('life-' + D.today() + '.json', JSON.stringify(LF.Store.snapshot(), null, 1));
+    const t = new Date(), two = n => String(n).padStart(2, '0');
+    LF.download('life-' + D.today() + '-' + two(t.getHours()) + two(t.getMinutes()) + two(t.getSeconds()) + '.json', JSON.stringify(LF.Store.snapshot(), null, 1));
   }
 
   // Settings; part opens one section, such as 'sync'.
