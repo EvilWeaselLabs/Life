@@ -76,10 +76,42 @@ LF.Gifts = (function () {
     return h('span', { class: 'state state-' + o.state, text });
   }
 
+  // Gifts follow their dragged order, else newest first.
+  const rank = g => g.order != null ? g.order : -(g.created || 0);
+  const byRank = (a, b) => rank(a) - rank(b);
+
+  // Moves a gift within a group, renumbering the group when there is no room between its neighbours.
+  function moveGift(group, from, to) {
+    const moved = group[from], rest = group.filter(g => g !== moved);
+    const prev = rest[to - 1], next = rest[to];
+    const order = prev && next ? (rank(prev) + rank(next)) / 2 : prev ? rank(prev) + 1000 : next ? rank(next) - 1000 : 0;
+    if ((!prev || order > rank(prev)) && (!next || order < rank(next))) { LF.Store.put('gifts', Object.assign({}, moved, { order })); return; }
+    rest.splice(to, 0, moved);
+    rest.forEach((g, i) => { if (g.order !== i * 1000) LF.Store.put('gifts', Object.assign({}, g, { order: i * 1000 })); });
+  }
+
+  // An order for a new gift at a place in a group, renumbering the group when there is no room.
+  function orderAt(group, n) {
+    const prev = group[n - 1], next = group[n];
+    if (!prev && !next) return 0;
+    if (!prev) return rank(next) - 1000;
+    if (!next) return rank(prev) + 1000;
+    const o = (rank(prev) + rank(next)) / 2;
+    if (o > rank(prev) && o < rank(next)) return o;
+    group.forEach((g, i) => { if (g.order !== i * 1000) LF.Store.put('gifts', Object.assign({}, g, { order: i * 1000 })); });
+    return n * 1000 - 500;
+  }
+
+  // A gift list that can be dragged into order, and pulled apart with two fingers to add a gift there.
+  function orderedList(group, preset) {
+    const box = LF.sortable(h('div', { class: 'gift-list' }, group.map(g => row(g, false, preset.contactIds && preset.contactIds.length === 1 ? preset.contactIds[0] : null))), { item: '.gift-row', drop: (a, b) => moveGift(group, a, b) });
+    return LF.spread(box, { item: '.gift-row', add: n => edit(null, Object.assign({}, preset, { order: orderAt(group, n) })) });
+  }
+
   // The gifts block on a person's page.
   function section(c) {
     const gifts = forContact(c.id);
-    const open = gifts.filter(g => g.status !== 'given').sort((a, b) => (a.status === 'bought' ? 0 : 1) - (b.status === 'bought' ? 0 : 1) || (b.created || 0) - (a.created || 0));
+    const open = gifts.filter(g => g.status !== 'given').sort(byRank);
     const given = gifts.filter(g => g.status === 'given').sort((a, b) => (b.year || 0) - (a.year || 0) || (b.date || '').localeCompare(a.date || ''));
     const quick = LF.input('', { placeholder: 'Quick idea', 'aria-label': 'New gift idea' });
     // Saves on Return or on leaving the box; the value is cleared first so it saves once.
@@ -97,7 +129,7 @@ LF.Gifts = (function () {
     return h('section', { class: 'block' },
       h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => edit(null, { contactIds: [c.id] }) })),
       h('div', { class: 'card' },
-        open.length ? h('div', { class: 'gift-list' }, open.map(g => row(g, false, c.id))) : h('p', { class: 'muted small pad-s', text: 'No ideas yet. Jot them down when they come to you.' }),
+        open.length ? orderedList(open, { contactIds: [c.id] }) : h('p', { class: 'muted small pad-s', text: 'No ideas yet. Jot them down when they come to you.' }),
         h('div', { class: 'quick-add' }, LF.iconEl('plus', 16), quick)),
       Object.keys(byYear).length ? h('div', { class: 'given-history' },
         Object.keys(byYear).sort((a, b) => b.localeCompare(a)).map(y => h('div', { class: 'given-year' },
@@ -212,7 +244,7 @@ LF.Gifts = (function () {
     const years = [...new Set(all.map(g => +g.year).filter(Boolean).concat(new Date().getFullYear()))].sort((a, b) => b - a);
 
     const ideaGroups = {};
-    for (const g of ideas) { const k = ids(g).slice().sort().join(',') || 'ev:' + (g.eventId || ''); (ideaGroups[k] = ideaGroups[k] || []).push(g); }
+    for (const g of ideas.sort(byRank)) { const k = ids(g).slice().sort().join(',') || 'ev:' + (g.eventId || ''); (ideaGroups[k] = ideaGroups[k] || []).push(g); }
     const search = h('input', { type: 'search', class: 'search-input', placeholder: 'Search gifts', value: query });
     search.addEventListener('input', LF.debounce(() => { query = search.value; render(main); const s = main.querySelector('.search-input'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 200));
 
@@ -239,14 +271,14 @@ LF.Gifts = (function () {
             const first = ideaGroups[id][0];
             return h('div', { class: 'card idea-group' },
               h('div', { class: 'idea-person' }, LF.iconEl('calendar', 20), h('b', { text: (first.occasion || 'Event') + (first.year ? ' ' + first.year : '') })),
-              h('div', { class: 'gift-list' }, ideaGroups[id].map(g => row(g, false))));
+              orderedList(ideaGroups[id], { eventId: first.eventId, occasion: first.occasion, year: first.year }));
           }
           const group = id.split(',').map(x => LF.Store.get('contacts', x)).filter(Boolean);
           if (!group.length) return null;
           return h('div', { class: 'card idea-group' },
             group.length === 1 ? h('a', { class: 'idea-person', href: '#/people/' + group[0].id }, LF.avatar(group[0], 28), h('b', { text: LF.People.name(group[0]) }))
               : h('div', { class: 'idea-person' }, h('span', { class: 'avatar-stack' }, group.slice(0, 3).map(c => LF.avatar(c, 28))), h('b', { text: names(group.map(LF.People.shortName)) })),
-            h('div', { class: 'gift-list' }, ideaGroups[id].map(g => row(g, false))));
+            orderedList(ideaGroups[id], { contactIds: group.map(c => c.id) }));
         })) : h('p', { class: 'muted pad-s', text: q ? 'No ideas match.' : 'No ideas yet.' })),
       h('section', { class: 'block' },
         h('div', { class: 'block-head' },

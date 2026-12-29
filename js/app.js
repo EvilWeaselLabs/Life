@@ -242,29 +242,9 @@ LF.App = (function () {
     const seg = (k, opts) => h('div', { class: 'seg small' }, opts.map(([v, label]) => h('button', { type: 'button', class: String(s[k]) === String(v) ? 'on' : '', text: label, onclick: e => { set(k, v); e.target.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); } })));
     const row = (label, control, hint) => h('div', { class: 'set-row' }, h('div', null, h('div', { text: label }), hint ? h('div', { class: 'field-hint', text: hint }) : null), control);
 
-    // The town for weather, looked up when it changes; empty turns weather off.
     function weatherRow() {
-      const p = LF.Weather.place();
-      const hint = h('div', { class: 'field-hint', text: p ? p.name : 'Type a town to show the weather on Today and the calendar' });
-      const input = LF.input(p ? p.name.split(', ')[0] : '', { placeholder: 'Town', autocapitalize: 'words', class: 'town-input' });
-      let last = input.value;
-      const apply = async () => {
-        const v = input.value.trim();
-        if (v === last) return;
-        last = v;
-        if (!v) { set('weather', null); hint.textContent = 'Weather is off'; return; }
-        hint.textContent = 'Looking up ' + v + '\u2026';
-        try {
-          const r = await LF.Weather.find(v);
-          if (!r) { hint.textContent = 'Could not find ' + v; return; }
-          set('weather', r);
-          hint.textContent = r.name;
-          LF.Weather.refresh(true);
-        } catch (e) { hint.textContent = 'Could not look that up; check the connection'; last = ''; }
-      };
-      input.addEventListener('change', apply);
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
-      return h('div', { class: 'set-row' }, h('div', null, h('div', { text: 'Weather' }), hint), input);
+      const t = LF.Weather.townField(LF.Weather.place() ? null : 'Type a town to show the weather on Today, the calendar and the Weather tab');
+      return h('div', { class: 'set-row' }, h('div', null, h('div', { text: 'Weather' }), t.hint), t.input);
     }
 
     const calBox = h('div', { class: 'cal-edit' });

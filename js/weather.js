@@ -86,7 +86,8 @@ LF.Weather = (function () {
     return null;
   }
 
-  const symbol = (code, size, night) => LF.iconEl(kind(code, night)[0], size || 16, 'wx-ic');
+  // A symbol coloured by its kind of weather.
+  const symbol = (code, size, night) => { const k = kind(code, night)[0]; return LF.iconEl(k, size || 16, 'wx-ic wx-' + k); };
 
   // The line for Today or a day page, or null without a forecast for that day.
   function line(d) {
@@ -124,42 +125,124 @@ LF.Weather = (function () {
     return out.length === 24 ? out : null;
   }
 
-  // The Weather screen: one day's 24 hours, all on screen at once.
+  // A town box: looks the town up when it changes and saves it; empty turns weather off.
+  function townField(hintText) {
+    const p = place();
+    const hint = h('div', { class: 'field-hint', text: hintText || (p ? p.name : 'Type a town and press Return') });
+    const input = LF.input(p ? p.name.split(', ')[0] : '', { placeholder: 'Town', autocapitalize: 'words', class: 'town-input' });
+    let last = input.value;
+    input.addEventListener('change', async () => {
+      const v = input.value.trim();
+      if (v === last) return;
+      last = v;
+      if (!v) { LF.Store.setSetting('weather', null); hint.textContent = 'Weather is off'; return; }
+      hint.textContent = 'Looking up ' + v + '\u2026';
+      try {
+        const r = await find(v);
+        if (!r) { hint.textContent = 'Could not find ' + v; return; }
+        hint.textContent = r.name;
+        LF.Store.setSetting('weather', r);
+        refresh(true);
+      } catch (e) { hint.textContent = 'Could not look that up; check the connection'; last = ''; }
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    return { input, hint };
+  }
+
+  const wet = x => x.rain >= 50;
+  const SEVERE = ['storm', 'snow', 'rain', 'fog', 'cloud'];
+  const wetWord = x => ({ snow: 'snow', storm: 'storms' })[kind(x.code)[0]] || 'rain';
+  const at = x => D.time(D.pad(x.hour) + ':00');
+
+  // The weather that best sums up some hours: the most severe kind seen in two or more of them, else the most common.
+  function sum(list) {
+    const kinds = list.map(x => kind(x.code)[0]);
+    const pick = SEVERE.find(k => kinds.filter(x => x === k).length >= 2);
+    const x = pick ? list.find(y => kind(y.code)[0] === pick) : list.slice().sort((a, b) => kinds.filter(k => k === kind(b.code)[0]).length - kinds.filter(k => k === kind(a.code)[0]).length)[0];
+    return { code: x.code, night: list.filter(y => y.night).length > list.length / 2, hi: Math.max(...list.map(y => y.temp)), lo: Math.min(...list.map(y => y.temp)), rain: Math.max(...list.map(y => y.rain)) };
+  }
+
+  const PARTS = [['Early hours', 0], ['Morning', 6], ['Afternoon', 12], ['Evening', 18]];
+
+  // A plain sentence on rain: what is coming for the rest of today, or where it falls on another day.
+  function outlook(list, d) {
+    if (d === D.today()) {
+      const rest = list.slice(new Date().getHours());
+      const first = rest.find(wet);
+      if (!first) return 'Dry for the rest of the day';
+      if (first === rest[0]) {
+        const dry = rest.find(x => !wet(x));
+        return dry ? wetWord(first)[0].toUpperCase() + wetWord(first).slice(1) + ' now, drier from ' + at(dry) : wetWord(first)[0].toUpperCase() + wetWord(first).slice(1) + ' for the rest of the day';
+      }
+      const after = rest.slice(rest.indexOf(first)).find(x => !wet(x));
+      return 'Dry until ' + at(first) + ', then ' + wetWord(first) + (after ? ' until ' + at(after) : '');
+    }
+    const parts = PARTS.filter(([, from]) => list.slice(from, from + 6).some(wet)).map(([name]) => name.toLowerCase());
+    const w = list.find(wet);
+    if (!parts.length) return 'Dry all day';
+    if (parts.length === 4) return wetWord(w)[0].toUpperCase() + wetWord(w).slice(1) + ' likely on and off all day';
+    return wetWord(w)[0].toUpperCase() + wetWord(w).slice(1) + ' likely in the ' + parts.join(parts.length > 2 ? ', ' : ' and ').replace(/, ([^,]*)$/, ' and $1');
+  }
+
+  // The Weather screen: now or the day in brief, the day as a colour strip, and its four parts.
   function render(main, d) {
     main.className = 'view weather';
     const today = D.today();
     const p = place();
     if (!D.valid(d) || d < today || d > D.add(today, DAYS - 1)) d = today;
     if (!p) {
+      const t = townField('Your town is looked up on Open-Meteo; only its position is sent for the forecast.');
       main.replaceChildren(h('div', { class: 'page' }, h('div', { class: 'list-head' }, h('h1', { text: 'Weather' })),
-        h('p', { class: 'muted', text: 'Set your town in Settings to see the weather hour by hour.' }),
-        h('button', { class: 'pill-btn', text: 'Set a town', onclick: () => LF.App.settings('cal') })));
+        h('p', { class: 'muted', text: 'Set your town to see the weather for today and the week ahead.' }),
+        h('div', { class: 'wx-town-set' }, t.input, t.hint)));
       return;
     }
     const list = hours(d);
     if (!list) refresh();
     const go = n => { const t = D.add(d, n); if (t >= today && t <= D.add(today, DAYS - 1)) location.replace('#/weather/' + t); };
-    const nowHour = new Date().getHours();
-    const temps = list ? list.map(x => x.temp) : [0];
-    const lo = Math.min(...temps), span = Math.max(1, Math.max(...temps) - lo);
-    const grid = h('div', { class: 'wx-hours' }, list ? list.map(x => {
-      const past = d === today && x.hour < nowHour, now = d === today && x.hour === nowHour;
-      return h('div', { class: 'wx-hour' + (past ? ' past' : '') + (now ? ' now' : '') },
-        h('span', { class: 'wx-time', text: D.time(D.pad(x.hour) + ':00') }),
-        symbol(x.code, 16, x.night),
-        h('span', { class: 'wx-temp', text: x.temp + '\u00b0' }),
-        h('span', { class: 'wx-track' }, h('i', { style: 'left:' + ((x.temp - lo) / span * 100).toFixed(1) + '%' })),
-        h('span', { class: 'wx-rain' + (x.rain >= 50 ? ' wet' : ''), text: x.rain >= 10 ? x.rain + '%' : '' }));
-    }) : h('p', { class: 'muted pad-s', text: navigator.onLine ? 'Getting the forecast\u2026' : 'No forecast saved for this day yet.' }));
-    const page = h('div', { class: 'wx-page' },
-      h('div', { class: 'wx-head' },
-        h('div', null, h('h1', { text: d === today ? 'Today' : D.fmt(d, 'day') }), h('div', { class: 'muted small', text: p.name.split(', ')[0] + (d === today ? ' \u00b7 ' + D.fmt(d, 'day') : '') }), line(d)),
-        h('div', { class: 'cal-nav' },
-          h('button', { class: 'icon-btn', html: LF.icon('back'), 'aria-label': 'Previous day', disabled: d <= today, onclick: () => go(-1) }),
-          h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next day', disabled: d >= D.add(today, DAYS - 1), onclick: () => go(1) }))),
-      grid);
+    const isToday = d === today, nowHour = new Date().getHours();
+    const f = forecast();
+    // The town name changes into a box to type a new one.
+    const town = h('button', { class: 'wx-town', title: 'Change town', onclick: () => {
+      const t = townField();
+      town.replaceWith(h('div', { class: 'wx-town-set' }, t.input, t.hint));
+      t.input.focus();
+      t.input.select();
+    } }, p.name.split(', ')[0], LF.iconEl('edit', 13));
+    const head = h('div', { class: 'wx-head' },
+      h('div', null, h('h1', { text: isToday ? 'Today' : D.fmt(d, 'day') }), h('div', { class: 'wx-sub' }, town, isToday ? h('span', { class: 'muted small', text: D.fmt(d, 'day') }) : null)),
+      h('div', { class: 'cal-nav' },
+        h('button', { class: 'icon-btn', html: LF.icon('back'), 'aria-label': 'Previous day', disabled: d <= today, onclick: () => go(-1) }),
+        h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next day', disabled: d >= D.add(today, DAYS - 1), onclick: () => go(1) })));
+    if (!list) {
+      main.replaceChildren(h('div', { class: 'wx-page' }, head, h('p', { class: 'muted', text: navigator.onLine ? 'Getting the forecast\u2026' : 'No forecast saved for this day yet.' })));
+      return;
+    }
+    const all = sum(list);
+    const nowCode = isToday && f.current ? f.current.weather_code : all.code;
+    const nowNight = isToday && f.current ? f.current.is_day === 0 : false;
+    const hero = h('div', { class: 'wx-hero card' },
+      symbol(nowCode, 52, nowNight),
+      h('div', { class: 'wx-hero-text' },
+        h('div', { class: 'wx-big', text: isToday && f.current ? Math.round(f.current.temperature_2m) + '\u00b0' : all.hi + '\u00b0 / ' + all.lo + '\u00b0' }),
+        h('div', { class: 'wx-what', text: kind(nowCode)[1] + (isToday ? ' \u00b7 ' + all.hi + '\u00b0 / ' + all.lo + '\u00b0' : '') }),
+        h('div', { class: 'wx-outlook', text: outlook(list, d) })));
+    // One block per hour, coloured by its weather, with a few temperatures above and times below.
+    const strip = h('div', { class: 'wx-strip card' },
+      h('div', { class: 'wx-strip-temps' }, list.map(x => h('span', { text: x.hour % 3 === 0 ? x.temp + '\u00b0' : '' }))),
+      h('div', { class: 'wx-strip-bar' }, list.map(x => h('span', { class: 'wx-cell wx-' + kind(x.code, x.night)[0] + (wet(x) ? ' wet' : '') + (isToday && x.hour < nowHour ? ' past' : '') + (isToday && x.hour === nowHour ? ' now' : ''), title: at(x) + ' \u00b7 ' + kind(x.code)[1] + ' \u00b7 ' + x.temp + '\u00b0' + (x.rain >= 10 ? ' \u00b7 ' + x.rain + '% rain' : '') }))),
+      h('div', { class: 'wx-strip-times' }, list.map(x => h('span', { text: x.hour % 6 === 0 ? at(x) : '' }))));
+    const parts = h('div', { class: 'wx-parts' }, PARTS.map(([name, from]) => {
+      const part = list.slice(from, from + 6), s2 = sum(part);
+      return h('div', { class: 'wx-part card' + (isToday && from + 6 <= nowHour ? ' past' : '') + (isToday && nowHour >= from && nowHour < from + 6 ? ' now' : '') },
+        h('div', { class: 'wx-part-name', text: name }),
+        symbol(s2.code, 30, s2.night),
+        h('div', { class: 'wx-part-temp', text: s2.hi === s2.lo ? s2.hi + '\u00b0' : s2.hi + '\u00b0 / ' + s2.lo + '\u00b0' }),
+        h('div', { class: 'wx-part-rain' + (s2.rain >= 50 ? ' wet' : ''), text: s2.rain >= 20 ? s2.rain + '% rain' : 'Dry' }));
+    }));
+    const page = h('div', { class: 'wx-page' }, head, hero, strip, parts);
     main.replaceChildren(page);
-    LF.swipe(grid, go);
+    LF.swipe(page, go);
   }
 
   function start() {
@@ -168,5 +251,5 @@ LF.Weather = (function () {
     setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 15 * 60000);
   }
 
-  return { start, refresh, find, line, badge, place, render };
+  return { start, refresh, find, line, badge, place, render, townField };
 })();

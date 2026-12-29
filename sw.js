@@ -2,7 +2,7 @@
 
 // Offline cache for the app files; the data lives in IndexedDB, not here.
 // Change this with every release so the whole app is downloaded fresh and swapped in at once.
-const CACHE = 'life-1.44';
+const CACHE = 'life-1.45';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/util.js', 'js/dates.js', 'js/store.js', 'js/sync.js', 'js/people.js', 'js/events.js', 'js/gifts.js', 'js/jobs.js',
