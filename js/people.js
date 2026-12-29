@@ -393,15 +393,16 @@ LF.People = (function () {
     return box;
   }
 
+  // Search to pick someone in Life; a typed name with nobody picked is someone not in Life.
   function relationInput(it) {
-    const others = LF.Store.all('contacts').sort((a, b) => name(a).localeCompare(name(b)));
-    const sel = LF.select(it.contactId || '', [['', 'Not in Life (type a name)']].concat(others.map(o => [o.id, name(o)])), { 'aria-label': 'Person' });
-    const txt = LF.input(it.name || '', { placeholder: 'Name' });
-    txt.hidden = !!sel.value;
-    sel.onchange = () => { txt.hidden = !!sel.value; };
-    const box = h('div', { class: 'relation-input' }, sel, txt);
-    box.lfValue = () => sel.value ? { contactId: sel.value } : (txt.value.trim() ? { name: txt.value.trim() } : null);
-    return box;
+    const pick = picker(it.contactId && LF.Store.get('contacts', it.contactId) ? [it.contactId] : [], true);
+    const txt = pick.querySelector('input');
+    txt.placeholder = 'Search people, or type a name';
+    txt.value = it.contactId ? '' : it.name || '';
+    pick.classList.add('relation-input');
+    const chosen = pick.lfValue;
+    pick.lfValue = () => { const id = chosen()[0]; return id ? { contactId: id } : (txt.value.trim() ? { name: txt.value.trim() } : null); };
+    return pick;
   }
 
   function edit(c, preset) {
