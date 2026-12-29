@@ -4,6 +4,7 @@
 LF.Jobs = (function () {
   const h = LF.h, D = LF.D;
   let showHistory = false;
+  let showLater = false;
   const openLists = new Set();
 
   const open = () => LF.Store.all('jobs').filter(j => !j.finished).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.created || 0) - (b.created || 0));
@@ -172,7 +173,11 @@ LF.Jobs = (function () {
         h('div', { class: 'list-head' }, h('h1', { text: 'Jobs' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a job', 'aria-label': 'Add a job', onclick: () => edit(null) }))),
       list.length ? null : h('p', { class: 'muted pad-s', text: 'Nothing to do. Add a job with +; it shows on its day in the calendar and stays on today until you tick it off. A job without a date, or with a list, goes under Lists.' }),
       LF.draftBlock('jobs', r => r.title, id => edit(id ? LF.Store.get('jobs', id) : null)),
-      section('Overdue', late), section('Today', now), section('Coming up', later),
+      section('Overdue', late), section('Today', now),
+      later.length ? h('section', { class: 'block' },
+        h('div', { class: 'block-head' }, h('h3', { text: 'Coming up' }),
+          h('button', { class: 'text-btn', text: showLater ? 'Hide' : 'Show ' + later.length, onclick: () => { showLater = !showLater; render(main); } })),
+        showLater ? h('div', { class: 'card' }, later.map(j => row(j, today))) : null) : null,
       h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'Lists' }),
           h('span', { class: 'block-tools' },
