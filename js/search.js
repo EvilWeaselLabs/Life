@@ -29,7 +29,7 @@ LF.Search = (function () {
 
       const close = () => s.close();
       if (people.length) results.append(h('h3', { text: 'People' }), h('div', { class: 'card' }, people.map(c => h('a', { class: 'person-row', href: '#/people/' + c.id, onclick: close },
-        LF.avatar(c, 32), h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: LF.People.name(c) }), h('span', { class: 'person-sub', text: (c.tags || []).join(', ') }))))));
+        LF.avatar(c, 32), h('span', { class: 'person-text' }, LF.People.nameEl(c), h('span', { class: 'person-sub', text: (c.tags || []).join(', ') }))))));
       if (events.length) {
         const cals = LF.Store.calendarMap();
         results.append(h('h3', { text: 'Events' }), h('div', { class: 'card mini-list' }, events.map(x => {

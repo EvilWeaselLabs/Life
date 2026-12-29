@@ -259,6 +259,7 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .card > .person-row + .person-row, .card > .occ-row + .occ-row, .card > .todo-row + .todo-row { border-top: 1px solid var(--line); }
 .person-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .person-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nick { color: var(--muted); font-weight: 400; }
 .person-sub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge, .fav { display: inline-flex; }
 .fav { color: var(--accent); }

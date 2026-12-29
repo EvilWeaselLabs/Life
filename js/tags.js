@@ -53,7 +53,7 @@ LF.Tags = (function () {
       const q = LF.fold(addQuery).trim();
       const others = LF.Store.all('contacts').filter(c => !(c.tags || []).includes(tag) && (!q || q.split(/\s+/).every(w => LF.People.haystack(c).includes(w)))).sort(byName);
       results.replaceChildren(...(others.length ? others.map(c => h('button', { class: 'person-row', onclick: () => setTag(c, tag, true) },
-        LF.avatar(c, 32), h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: LF.People.name(c) }), (c.tags || []).length ? h('span', { class: 'person-sub', text: c.tags.join(', ') }) : null),
+        LF.avatar(c, 32), h('span', { class: 'person-text' }, LF.People.nameEl(c), (c.tags || []).length ? h('span', { class: 'person-sub', text: c.tags.join(', ') }) : null),
         h('span', { class: 'row-action add', html: LF.icon('plus', 18) })))
         : [h('p', { class: 'muted small pad-s', text: q ? 'No one else matches.' : 'Everyone already has this tag.' })]));
     };
@@ -68,7 +68,7 @@ LF.Tags = (function () {
       h('section', { class: 'block' },
         h('h3', { text: people.length ? people.length + (people.length === 1 ? ' person' : ' people') : 'No one yet' }),
         people.length ? h('div', { class: 'card' }, people.map(c => h('div', { class: 'person-row' },
-          h('a', { class: 'person-link', href: '#/people/' + c.id }, LF.avatar(c, 32), h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: LF.People.name(c) }))),
+          h('a', { class: 'person-link', href: '#/people/' + c.id }, LF.avatar(c, 32), h('span', { class: 'person-text' }, LF.People.nameEl(c))),
           h('button', { class: 'row-action remove', html: LF.icon('close', 18), title: 'Remove from ' + tag, 'aria-label': 'Remove ' + LF.People.name(c) + ' from ' + tag, onclick: () => setTag(c, tag, false) }))))
           : h('p', { class: 'muted pad-s', text: 'Add people below. A tag with no one in it disappears when you leave.' })),
       h('section', { class: 'block' }, h('h3', { text: 'Add people' }), search, h('div', { class: 'gap' }), results));

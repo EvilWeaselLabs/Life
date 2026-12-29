@@ -28,6 +28,12 @@ LF.People = (function () {
 
   function shortName(c) { return c.nickname || c.first || name(c); }
 
+  // The name for a list row, with any nickname after it in quotes.
+  function nameEl(c, cls) {
+    const nick = c.nickname && (c.first || c.last) && c.nickname !== c.first ? c.nickname : '';
+    return h('span', { class: cls || 'person-name' }, name(c), nick ? h('span', { class: 'nick', text: ' "' + nick + '"' }) : null);
+  }
+
   // The name with any middle name, for the person's own page.
   function fullName(c) {
     return c && c.middle && (c.first || c.last) ? [c.first, c.middle, c.last].filter(Boolean).join(' ') : name(c);
@@ -235,7 +241,7 @@ LF.People = (function () {
       : [c.title, c.company].filter(Boolean).join(', ') || (c.tags || []).join(', ');
     return h('a', { class: 'person-row' + (c.id === selected ? ' on' : ''), href: '#/people/' + c.id },
       LF.avatar(c, 40),
-      h('span', { class: 'person-text' }, h('span', { class: 'person-name', text: name(c) }), sub ? h('span', { class: 'person-sub', text: sub }) : null),
+      h('span', { class: 'person-text' }, nameEl(c), sub ? h('span', { class: 'person-sub', text: sub }) : null),
       nb && nb.days <= 14 ? h('span', { class: 'badge', style: 'color:' + LF.Store.calendarMap().birthdays.colour, html: LF.icon('cake', 16) }) : null,
       c.favourite ? h('span', { class: 'fav', html: LF.icon('star', 14) }) : null);
   }
@@ -606,7 +612,7 @@ LF.People = (function () {
       results.replaceChildren();
       if (!q) return;
       LF.Store.all('contacts').filter(c => !chosen.includes(c.id) && LF.fold(name(c) + ' ' + (c.nickname || '')).includes(q)).slice(0, 6).forEach(c =>
-        results.append(h('button', { type: 'button', class: 'picker-item', 'data-id': c.id }, LF.avatar(c, 24), name(c))));
+        results.append(h('button', { type: 'button', class: 'picker-item', 'data-id': c.id }, LF.avatar(c, 24), nameEl(c, 'picker-name'))));
     };
     // Taps are read on the list, and keep the keyboard up, so a redraw or the keyboard closing mid-tap cannot lose them.
     let down = null;
@@ -630,5 +636,5 @@ LF.People = (function () {
     return box;
   }
 
-  return { render, edit, name, shortName, fullName, tags, picker, birthdayText, haystack, dateInput, sortKey };
+  return { render, edit, name, shortName, nameEl, fullName, tags, picker, birthdayText, haystack, dateInput, sortKey };
 })();
