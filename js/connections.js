@@ -82,13 +82,163 @@ LF.Connections = (function () {
     return pos;
   }
 
+  // A family tree for a group with parent links: generations in rows, partners side by side, children under their parents.
+  function tree(grp) {
+    const edges = grp.edges;
+    if (!edges.some(e => e.parent)) return null;
+    const has = (e, k) => e.labels.some(l => kind(l) === k);
+    const other = (e, id) => e.a === id ? e.b : e.a;
+    const touches = id => edges.filter(e => e.a === id || e.b === id);
+    const strong = e => e.parent || has(e, 'partner') || has(e, 'sibling');
+
+    // Generations: a child sits one row below a parent; partners, siblings and others share a row.
+    const lv = new Map([[grp.nodes[0].id, 0]]);
+    const spread = () => {
+      const q = [...lv.keys()];
+      while (q.length) {
+        const u = q.shift();
+        for (const e of touches(u)) {
+          const v = other(e, u);
+          if (!strong(e) || lv.has(v)) continue;
+          lv.set(v, lv.get(u) + (!e.parent ? 0 : e.parent === u ? 1 : -1));
+          q.push(v);
+        }
+      }
+    };
+    for (;;) {
+      spread();
+      const e = edges.find(e => lv.has(e.a) !== lv.has(e.b));
+      if (e) { const u = lv.has(e.a) ? e.a : e.b; lv.set(other(e, u), lv.get(u)); continue; }
+      const n = grp.nodes.find(n => !lv.has(n.id));
+      if (!n) break;
+      lv.set(n.id, 0);
+    }
+    const top = Math.min(...lv.values());
+    for (const [k, v] of lv) lv.set(k, v - top);
+    const parentsOf = id => edges.filter(e => e.parent && e.parent !== id && (e.a === id || e.b === id)).map(e => e.parent);
+    const childrenOf = id => edges.filter(e => e.parent === id).map(e => other(e, id));
+
+    // Rows of units: partners on the same row stay together.
+    const unitOf = new Map(grp.nodes.map(n => [n.id, [n.id]]));
+    for (const e of edges) if (!e.parent && has(e, 'partner') && lv.get(e.a) === lv.get(e.b) && unitOf.get(e.a) !== unitOf.get(e.b)) {
+      const u = unitOf.get(e.a).concat(unitOf.get(e.b));
+      for (const id of u) unitOf.set(id, u);
+    }
+    const rows = [];
+    for (const u of new Set(unitOf.values())) (rows[lv.get(u[0])] = rows[lv.get(u[0])] || []).push(u);
+    for (let i = 0; i < rows.length; i++) rows[i] = rows[i] || [];
+
+    // Places each row in turn, every unit as near as it can get to the people it hangs from.
+    const S = 120, G = 150;
+    const x = new Map();
+    const last = v => isNaN(v) ? 1e9 : v;
+    const mean = ids => { const v = ids.filter(i => x.has(i)).map(i => x.get(i)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+    // Someone linked only as a friend or the like goes beside that person, at the nearer end of their unit.
+    const loose = u => u.every(id => !touches(id).some(strong));
+    const place = (r, near) => {
+      const list = rows[r].filter(u => !loose(u)).map((u, i) => ({ u, i, b: mean(u.flatMap(near)) }));
+      for (const it of list) if (isNaN(it.b)) it.b = mean(it.u.length && x.has(it.u[0]) ? it.u : it.u.flatMap(id => touches(id).map(e => other(e, id))));
+      list.sort((p, q) => last(p.b) - last(q.b) || p.i - q.i);
+      for (const u of rows[r].filter(loose)) {
+        const mates = u.flatMap(id => touches(id).map(e => other(e, id)));
+        const at = list.findIndex(it => it.u.some(id => mates.includes(id)));
+        const it = { u, b: NaN };
+        if (at < 0) list.push(it);
+        else list.splice(list[at].u.length > 1 && mates.includes(list[at].u[0]) ? at : at + 1, 0, it);
+      }
+      let right = -Infinity;
+      for (const it of list) {
+        const u = it.u.slice().sort((p, q) => last(mean(near(p))) - last(mean(near(q))));
+        const w = (u.length - 1) * S;
+        const start = isNaN(it.b) ? (right === -Infinity ? 0 : right + S) : Math.max(it.b - w / 2, right + S);
+        u.forEach((id, k) => x.set(id, start + k * S));
+        right = start + w;
+        it.u = u;
+      }
+      rows[r] = list.map(it => it.u);
+    };
+    place(0, () => []);
+    for (let r = 1; r < rows.length; r++) place(r, parentsOf);
+    for (let r = rows.length - 2; r >= 0; r--) place(r, childrenOf);
+    for (let r = 1; r < rows.length; r++) place(r, parentsOf);
+    for (let r = rows.length - 2; r >= 0; r--) place(r, childrenOf);
+
+    const pos = new Map(grp.nodes.map(n => [n.id, { x: x.get(n.id), y: lv.get(n.id) * G }]));
+    const between = (a, b) => grp.nodes.some(n => pos.get(n.id) !== a && pos.get(n.id) !== b && pos.get(n.id).y === a.y && pos.get(n.id).x > Math.min(a.x, b.x) && pos.get(n.id).x < Math.max(a.x, b.x));
+    const liftFor = (a, b) => Math.min(70, Math.abs(b.x - a.x) * 0.2) + 30;
+    // How far arcs over the top row rise above it.
+    let rise = 0;
+    for (const e of edges) { const a = pos.get(e.a), b = pos.get(e.b); if (!e.parent && a.y === 0 && b.y === 0 && between(a, b)) rise = Math.max(rise, liftFor(a, b)); }
+
+    function draw(root) {
+      const label = (text, px, py) => root.append(svg('text', { x: px, y: py, class: 'conn-label' }, text));
+      // Partners, unrelated siblings and other links: side by side, an arc over the row, or a dashed line across rows.
+      for (const e of edges) {
+        if (e.parent) continue;
+        const a = pos.get(e.a), b = pos.get(e.b);
+        const shared = parentsOf(e.a).some(p => parentsOf(e.b).includes(p));
+        const text = e.labels.filter(l => !(shared && kind(l) === 'sibling')).join(' / ');
+        if (!text) continue;
+        const family = has(e, 'partner') || has(e, 'sibling');
+        if (a.y !== b.y) {
+          root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line dashed' }));
+          label(text, (a.x + b.x) / 2, (a.y + b.y) / 2 + 4);
+        } else if (!between(a, b)) {
+          root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line' + (family ? ' strong' : '') }));
+          label(text, (a.x + b.x) / 2, a.y - 8);
+        } else {
+          const lift = liftFor(a, b);
+          root.append(svg('path', { d: 'M' + a.x + ' ' + (a.y - R) + ' Q' + (a.x + b.x) / 2 + ' ' + (a.y - R - lift * 2) + ' ' + b.x + ' ' + (b.y - R), class: 'conn-line conn-arc' + (family ? '' : ' dashed') }));
+          label(text, (a.x + b.x) / 2, a.y - R - lift + 4);
+        }
+      }
+      // Each set of parents drops one line to a bar, and the bar drops a line to each child.
+      const fams = new Map();
+      for (const n of grp.nodes) {
+        const ps = parentsOf(n.id);
+        if (!ps.length) continue;
+        const key = ps.slice().sort().join('|');
+        if (!fams.has(key)) fams.set(key, { ps, kids: [] });
+        fams.get(key).kids.push(n.id);
+      }
+      const bars = new Map();
+      for (const f of fams.values()) {
+        const py = pos.get(f.ps[0]).y, ky = pos.get(f.kids[0]).y;
+        if (f.ps.some(p => pos.get(p).y !== py) || ky !== py + G) {
+          for (const k of f.kids) for (const p of f.ps) { const a = pos.get(p), b = pos.get(k); root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line strong' })); }
+          continue;
+        }
+        const n = bars.get(py) || 0;
+        bars.set(py, n + 1);
+        const ox = mean(f.ps), bar = py + G / 2 + 6 + n * 8;
+        const oy = f.ps.length === 1 ? py + R + 24 : py;
+        const xs = f.kids.map(k => pos.get(k).x).concat(ox);
+        let d = 'M' + ox + ' ' + oy + 'V' + bar + 'M' + Math.min(...xs) + ' ' + bar + 'H' + Math.max(...xs);
+        for (const k of f.kids) d += 'M' + pos.get(k).x + ' ' + bar + 'V' + (ky - R);
+        if (f.ps.length > 1 && !f.ps.every((p, i) => !i || edges.some(e => has(e, 'partner') && [e.a, e.b].includes(p) && [e.a, e.b].includes(f.ps[0])))) {
+          d += 'M' + Math.min(...f.ps.map(p => pos.get(p).x)) + ' ' + py + 'H' + Math.max(...f.ps.map(p => pos.get(p).x));
+        }
+        root.append(svg('path', { d, class: 'conn-line conn-tree' }));
+        for (const k of f.kids) for (const e of edges) if (e.parent && f.ps.includes(e.parent) && (e.a === k || e.b === k) && /step|half/i.test(e.parentText || '')) {
+          label(e.parentText.replace(/ of$/, ''), pos.get(k).x, ky - R - 8);
+          break;
+        }
+      }
+    }
+    return { pos, draw, rise };
+  }
+
   function diagram(grp, focus) {
-    const pos = layout(grp);
+    const fam = tree(grp);
+    const pos = fam ? fam.pos : layout(grp);
     const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
     const pad = 64;
-    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad + 10, w = Math.max(...xs) - Math.min(...xs) + pad * 2, hgt = Math.max(...ys) - Math.min(...ys) + pad * 2;
-    const root = svg('svg', { viewBox: [x0, y0, w, hgt].join(' '), class: 'conn-svg', width: Math.round(w), height: Math.round(hgt) });
-    for (const e of grp.edges) {
+    const rise = fam ? fam.rise : 0;
+    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad + 10 - rise, w = Math.max(...xs) - Math.min(...xs) + pad * 2, hgt = Math.max(...ys) - Math.min(...ys) + pad * 2 + rise;
+    // Shrinks to fit down to 70% of full size, then scrolls sideways.
+    const root = svg('svg', { viewBox: [x0, y0, w, hgt].join(' '), class: 'conn-svg', width: Math.round(w), height: Math.round(hgt), style: 'min-width:' + Math.round(w * 0.7) + 'px' });
+    if (fam) fam.draw(root);
+    else for (const e of grp.edges) {
       const a = pos.get(e.a), b = pos.get(e.b);
       root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line' }));
       if (e.labels.length) root.append(svg('text', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 4, class: 'conn-label' }, e.labels.join(' / ')));
@@ -199,8 +349,19 @@ LF.Connections = (function () {
         editing ? h('div', { class: 'conn-edit' },
           h('p', { class: 'muted', text: picked ? 'Now tap who ' + LF.People.shortName(LF.Store.get('contacts', picked)) + ' is connected to, or tap them again to let go.' : 'Tap one person, then another, to connect them or change how they are connected.' }),
           adder()) : null),
-      shown.length ? h('div', { class: 'conn-groups' }, shown.map(grp => h('div', { class: 'card conn-card' }, diagram(grp, focusId))))
+      shown.length ? h('div', { class: 'conn-groups' }, shown.map(grp => centred(h('div', { class: 'card conn-card' }, diagram(grp, focusId)))))
         : h('p', { class: 'muted pad', text: focus ? 'No connections yet. Add one in Edit, under Connections.' : 'No connections yet. On someone\u2019s page, choose Edit and add a connection with a label such as Partner or Friend.' })));
+  }
+
+  // Scrolls a diagram wider than its card so the focused person, or else the middle, is in view.
+  function centred(card) {
+    requestAnimationFrame(() => {
+      if (card.scrollWidth <= card.clientWidth) return;
+      const node = card.querySelector('.conn-node.focus circle');
+      const at = node ? node.getBoundingClientRect().left + node.getBoundingClientRect().width / 2 - card.getBoundingClientRect().left + card.scrollLeft : card.scrollWidth / 2;
+      card.scrollLeft = at - card.clientWidth / 2;
+    });
+    return card;
   }
 
   // The connections that point at a contact from other people's pages.

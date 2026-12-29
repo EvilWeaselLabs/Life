@@ -508,9 +508,12 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .me-avatar { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--card2); color: var(--accent); flex: none; }
 .person-row.me-add { width: 100%; text-align: left; }
 .conn-groups { display: flex; flex-direction: column; gap: 14px; }
-.conn-card { padding: 8px; display: flex; justify-content: center; }
-.conn-svg { max-width: 100%; height: auto; display: block; }
+.conn-card { padding: 8px; overflow-x: auto; overscroll-behavior-x: contain; }
+.conn-svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 .conn-line { stroke: var(--muted); stroke-width: 1.5; opacity: 0.6; }
+.conn-line.strong, .conn-tree { opacity: 0.9; }
+.conn-tree, .conn-arc { fill: none; }
+.conn-line.dashed { stroke-dasharray: 4 4; }
 .conn-label { font-size: 11px; fill: var(--muted); text-anchor: middle; paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
 .conn-node circle { fill: var(--card2); stroke: var(--line); stroke-width: 1.5; }
 .conn-node.outside circle { stroke-dasharray: 3 3; }
