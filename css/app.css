@@ -542,6 +542,8 @@ a:hover .conn-node circle { stroke-width: 2.5; }
 .detail-top { display: flex; align-items: center; }
 .back-btn { visibility: hidden; }
 .back-btn.shown { visibility: visible; margin-left: -8px; }
+.back-bar .back-btn { visibility: visible; }
+.back-bar > .back-btn { margin-left: max(0px, calc((100% - 760px) / 2)); }
 .hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 6px 0 4px; }
 .hero .avatar { margin-bottom: 10px; }
 .photo-open { padding: 0; border-radius: 50%; }
