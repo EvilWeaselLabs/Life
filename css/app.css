@@ -612,10 +612,7 @@ a.info-line .info-value { color: var(--accent); }
 .gift-meta { font-size: 12px; color: var(--muted); }
 .quick-add { display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 16px; border-top: 1px solid var(--line); color: var(--muted); }
 .quick-add input { background: none; padding: 9px 4px; border: 0; }
-.given-history { margin-top: 10px; }
-.given-year { display: flex; gap: 10px; margin-top: 8px; }
-.given-year-label { width: 44px; flex: none; padding-top: 12px; font: 600 15px var(--serif); color: var(--muted); text-align: right; }
-.given-year .gift-list { flex: 1; background: var(--card); border-radius: var(--radius); }
+.given-history { margin-top: 10px; background: var(--card); border-radius: var(--radius); }
 .idea-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 .idea-groups .card + .card { margin-top: 0; }
 .idea-person { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }

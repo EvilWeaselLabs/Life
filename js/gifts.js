@@ -124,17 +124,12 @@ LF.Gifts = (function () {
     };
     quick.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveQuick(); } });
     quick.addEventListener('blur', saveQuick);
-    const byYear = {};
-    for (const g of given) (byYear[g.year || 'Undated'] = byYear[g.year || 'Undated'] || []).push(g);
     return h('section', { class: 'block' },
       h('div', { class: 'block-head' }, h('h3', { text: 'Gifts' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => edit(null, { contactIds: [c.id] }) })),
       h('div', { class: 'card' },
         open.length ? orderedList(open, { contactIds: [c.id] }) : h('p', { class: 'muted small pad-s', text: 'No ideas yet. Jot them down when they come to you.' }),
         h('div', { class: 'quick-add' }, LF.iconEl('plus', 16), quick)),
-      Object.keys(byYear).length ? h('div', { class: 'given-history' },
-        Object.keys(byYear).sort((a, b) => b.localeCompare(a)).map(y => h('div', { class: 'given-year' },
-          h('div', { class: 'given-year-label', text: y }),
-          h('div', { class: 'gift-list' }, byYear[y].map(g => row(g, false, c.id)))))) : null);
+      given.length ? h('div', { class: 'given-history gift-list' }, given.map(g => row(g, false, c.id))) : null);
   }
 
   // One gift; showPerson puts the names first, and forId names the others it is shared with.
