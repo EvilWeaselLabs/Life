@@ -24,6 +24,12 @@ LF.Calendar = (function () {
     if (view !== 'agenda') LF.swipe(body, dir => { slide = dir; go(null, step(dir)); });
   }
 
+  // A calendar label's text, with a cake before a birthday and a heart before another yearly date.
+  function chipText(o, size) {
+    const icon = o.kind === 'birthday' ? 'cake' : o.kind === 'date' ? 'heart' : null;
+    return [icon ? LF.iconEl(icon, size, 'chip-ic') : null, o.title];
+  }
+
   function go(v, d) {
     location.hash = '#/calendar/' + (v || view) + '/' + (d || cursor);
   }
@@ -87,7 +93,7 @@ LF.Calendar = (function () {
         onkeydown: e => { if (e.key === 'Enter') { cursor = d; location.hash = '#/day/' + d; } },
         ondblclick: () => LF.Events.edit(null, { date: d }) },
         h('span', { class: 'day-num', text: D.day(d) }));
-      list.slice(0, maxChips).forEach(o => cell.append(h('span', { class: 'chip-ev' + (small ? ' fill' : o.kind === 'event' && !o.ev.startTime ? ' solid' : ''), style: '--c:' + o.colour, text: o.title, title: (o.kind === 'event' && o.ev.startTime ? D.time(o.ev.startTime) + ' ' : '') + o.title })));
+      list.slice(0, maxChips).forEach(o => cell.append(h('span', { class: 'chip-ev' + (small ? ' fill' : o.kind === 'event' && !o.ev.startTime ? ' solid' : ''), style: '--c:' + o.colour, title: (o.kind === 'event' && o.ev.startTime ? D.time(o.ev.startTime) + ' ' : '') + o.title }, chipText(o, small ? 9 : 11))));
       if (list.length > maxChips) cell.append(h('span', { class: 'more', text: '+' + (list.length - maxChips) + (small ? '' : ' more') }));
       grid.append(cell);
     }
@@ -148,7 +154,7 @@ LF.Calendar = (function () {
         h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) }))));
     const allRow = h('div', { class: 'week-allday', style: cols }, h('div', { class: 'gutter-label', text: 'all day' }),
       days.map(d => h('div', { class: 'allday-cell' }, allDay.filter(o => o.date <= d && o.end >= d).map(o =>
-        h('button', { class: 'chip-ev solid', style: '--c:' + o.colour, text: o.title, onclick: () => LF.Events.open(o) })))));
+        h('button', { class: 'chip-ev solid', style: '--c:' + o.colour, onclick: () => LF.Events.open(o) }, chipText(o, 11))))));
     const grid = h('div', { class: 'week-grid', style: cols + ';height:' + HOUR * 24 + 'px' });
     const gutter = h('div', { class: 'gutter' });
     for (let i = 1; i < 24; i++) gutter.append(h('span', { style: 'top:' + i * HOUR + 'px', text: D.time(D.pad(i) + ':00') }));
