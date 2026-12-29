@@ -261,7 +261,9 @@ LF.People = (function () {
 
     pane.append(...[
       h('div', { class: 'detail-top' },
-        h('a', { class: 'icon-btn back-btn', href: '#/people', html: LF.icon('back'), 'aria-label': 'Back to people' }),
+        LF.App.from().startsWith('#/connections')
+          ? h('button', { class: 'back-btn shown', onclick: () => history.back() }, LF.iconEl('back', 20), h('span', { text: 'Connections' }))
+          : h('a', { class: 'icon-btn back-btn', href: '#/people', html: LF.icon('back'), 'aria-label': 'Back to people' }),
         h('span', { class: 'grow' }),
         h('button', { class: 'icon-btn' + (c.favourite ? ' on' : ''), html: LF.icon('star'), title: 'Favourite', 'aria-label': 'Favourite', onclick: () => { c.favourite = !c.favourite; LF.Store.put('contacts', c); } }),
         h('button', { class: 'text-btn', text: 'Edit', onclick: () => edit(c) })),

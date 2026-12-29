@@ -11,6 +11,8 @@ LF.App = (function () {
   let miniMonth = D.today().slice(0, 7) + '-01';
   let drawQueued = false;
   let moved = false;
+  // The hash of the page before this one.
+  let here = location.hash, from = '';
 
   async function start() {
     try { await LF.Store.load(); }
@@ -29,7 +31,7 @@ LF.App = (function () {
     window.addEventListener('lf-drafts', queueDraw);
     window.addEventListener('lf-weather', queueDraw);
     LF.Weather.start();
-    window.addEventListener('hashchange', () => { moved = true; readRoute(); draw(true); });
+    window.addEventListener('hashchange', () => { moved = true; from = here; here = location.hash; readRoute(); draw(true); });
     window.addEventListener('resize', LF.debounce(() => { if (route[0] === 'calendar') draw(); }, 200));
     document.addEventListener('keydown', keys);
     // The page stays at one size: no pinch zoom on iPhone, which ignores the viewport's own setting.
@@ -338,7 +340,7 @@ LF.App = (function () {
     else location.hash = fallback;
   }
 
-  return { start, settings, importVCard, importJSON, exportJSON, back, redraw: queueDraw };
+  return { start, settings, importVCard, importJSON, exportJSON, back, redraw: queueDraw, from: () => from };
 })();
 
 LF.App.start();
