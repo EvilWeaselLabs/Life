@@ -6,7 +6,7 @@ LF.App = (function () {
   const $ = id => document.getElementById(id);
   const ACCENTS = [['orange', 'Orange', '#ff8a3d'], ['amber', 'Amber', '#f5b453'], ['coral', 'Coral', '#ff6b6b'], ['rose', 'Rose', '#f472b6'],
     ['violet', 'Violet', '#a78bfa'], ['blue', 'Blue', '#60a5fa'], ['teal', 'Teal', '#2dd4bf'], ['green', 'Green', '#84cc16']];
-  const TABS = [['today', 'Today', 'sun'], ['calendar', 'Calendar', 'calendar'], ['jobs', 'Jobs', 'job'], ['people', 'People', 'people'], ['gifts', 'Gifts', 'gift']];
+  const TABS = [['today', 'Today', 'sun'], ['calendar', 'Calendar', 'calendar'], ['jobs', 'Jobs', 'job'], ['people', 'People', 'people'], ['gifts', 'Gifts', 'gift'], ['weather', 'Weather', 'partly']];
   let route = ['today'];
   let miniMonth = D.today().slice(0, 7) + '-01';
   let drawQueued = false;
@@ -103,6 +103,7 @@ LF.App = (function () {
       else if (route[0] === 'connections') LF.Connections.render(main, route[1]);
       else if (route[0] === 'gifts') LF.Gifts.render(main);
       else if (route[0] === 'jobs') LF.Jobs.render(main);
+      else if (route[0] === 'weather') LF.Weather.render(main, route[1]);
       else LF.Today.render(main);
     } catch (err) {
       console.error(err);

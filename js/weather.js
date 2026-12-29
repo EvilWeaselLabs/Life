@@ -26,11 +26,12 @@ LF.Weather = (function () {
     const p = place();
     if (!p || busy || !navigator.onLine) return;
     const f = forecast();
-    if (!force && f && Date.now() - f.at < FRESH_MS) return;
+    // A forecast saved before hourly details were asked for is fetched again.
+    if (!force && f && f.hourly && f.hourly.temperature_2m && Date.now() - f.at < FRESH_MS) return;
     busy = true;
     try {
       const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon +
-        '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
         '&timezone=auto&forecast_days=' + DAYS;
       const res = await fetch(url, { cache: 'no-store', credentials: 'omit' });
       const j = res.ok ? await res.json() : null;
@@ -112,11 +113,60 @@ LF.Weather = (function () {
     return h('span', { class: 'wx-badge', title: kind(w.code)[1] + ', ' + w.hi + '\u00b0 / ' + w.lo + '\u00b0' }, symbol(w.code, 12), h('span', { text: w.hi + '\u00b0' }));
   }
 
+  // A day's 24 hours: [{ hour, temp, code, rain, night }], or null without them.
+  function hours(d) {
+    const f = forecast();
+    if (!f || !f.hourly || !f.hourly.temperature_2m) return null;
+    const out = [];
+    f.hourly.time.forEach((t, i) => {
+      if (t.slice(0, 10) === d) out.push({ hour: +t.slice(11, 13), temp: Math.round(f.hourly.temperature_2m[i]), code: f.hourly.weather_code[i], rain: f.hourly.precipitation_probability[i] || 0, night: f.hourly.is_day[i] === 0 });
+    });
+    return out.length === 24 ? out : null;
+  }
+
+  // The Weather screen: one day's 24 hours, all on screen at once.
+  function render(main, d) {
+    main.className = 'view weather';
+    const today = D.today();
+    const p = place();
+    if (!D.valid(d) || d < today || d > D.add(today, DAYS - 1)) d = today;
+    if (!p) {
+      main.replaceChildren(h('div', { class: 'page' }, h('div', { class: 'list-head' }, h('h1', { text: 'Weather' })),
+        h('p', { class: 'muted', text: 'Set your town in Settings to see the weather hour by hour.' }),
+        h('button', { class: 'pill-btn', text: 'Set a town', onclick: () => LF.App.settings('cal') })));
+      return;
+    }
+    const list = hours(d);
+    if (!list) refresh();
+    const go = n => { const t = D.add(d, n); if (t >= today && t <= D.add(today, DAYS - 1)) location.replace('#/weather/' + t); };
+    const nowHour = new Date().getHours();
+    const temps = list ? list.map(x => x.temp) : [0];
+    const lo = Math.min(...temps), span = Math.max(1, Math.max(...temps) - lo);
+    const grid = h('div', { class: 'wx-hours' }, list ? list.map(x => {
+      const past = d === today && x.hour < nowHour, now = d === today && x.hour === nowHour;
+      return h('div', { class: 'wx-hour' + (past ? ' past' : '') + (now ? ' now' : '') },
+        h('span', { class: 'wx-time', text: D.time(D.pad(x.hour) + ':00') }),
+        symbol(x.code, 16, x.night),
+        h('span', { class: 'wx-temp', text: x.temp + '\u00b0' }),
+        h('span', { class: 'wx-track' }, h('i', { style: 'left:' + ((x.temp - lo) / span * 100).toFixed(1) + '%' })),
+        h('span', { class: 'wx-rain' + (x.rain >= 50 ? ' wet' : ''), text: x.rain >= 10 ? x.rain + '%' : '' }));
+    }) : h('p', { class: 'muted pad-s', text: navigator.onLine ? 'Getting the forecast\u2026' : 'No forecast saved for this day yet.' }));
+    const page = h('div', { class: 'wx-page' },
+      h('div', { class: 'wx-head' },
+        h('div', null, h('h1', { text: d === today ? 'Today' : D.fmt(d, 'day') }), h('div', { class: 'muted small', text: p.name.split(', ')[0] + (d === today ? ' \u00b7 ' + D.fmt(d, 'day') : '') }), line(d)),
+        h('div', { class: 'cal-nav' },
+          h('button', { class: 'icon-btn', html: LF.icon('back'), 'aria-label': 'Previous day', disabled: d <= today, onclick: () => go(-1) }),
+          h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next day', disabled: d >= D.add(today, DAYS - 1), onclick: () => go(1) }))),
+      grid);
+    main.replaceChildren(page);
+    LF.swipe(grid, go);
+  }
+
   function start() {
     refresh();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
     setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 15 * 60000);
   }
 
-  return { start, refresh, find, line, badge, place };
+  return { start, refresh, find, line, badge, place, render };
 })();

@@ -178,6 +178,10 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
   }
   .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; font-size: 11px; color: var(--muted); font-weight: 500; }
   .tab.on { color: var(--accent); }
+  body[data-route="weather"] #main { min-height: 0; }
+  .view.weather .wx-page { height: calc(100dvh - var(--top-h) - var(--tab-h)); padding: 10px 16px 10px; }
+  .view.weather .wx-head h1 { font-size: 22px; }
+  .view.weather .wx-hour { grid-template-columns: 46px 20px 34px 1fr 38px; padding: 0 10px; font-size: 12.5px; }
 }
 
 /* Shared pieces */
@@ -278,6 +282,21 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .wx-badge { position: absolute; top: 7px; right: 6px; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); pointer-events: none; }
 .week-day .wx-badge { position: static; justify-content: center; margin-top: 2px; }
 .town-input { width: 160px; }
+.wx-page { max-width: 760px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; padding: 24px 22px 18px; }
+.wx-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.wx-head h1 { font-size: 26px; }
+.wx-hours { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(24, minmax(0, 1fr)); background: var(--card); border-radius: var(--radius); overflow: hidden; }
+.wx-hour { display: grid; grid-template-columns: 54px 22px 38px 1fr 42px; align-items: center; gap: 6px; padding: 0 12px; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 0; }
+.wx-hour + .wx-hour { border-top: 1px solid var(--line); }
+.wx-hour.past { opacity: .45; }
+.wx-hour.now { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+.wx-time { color: var(--muted); }
+.wx-hour.now .wx-time { color: var(--accent); }
+.wx-temp { text-align: right; }
+.wx-track { position: relative; height: 4px; margin: 0 8px; border-radius: 2px; background: var(--line); }
+.wx-track i { position: absolute; top: -3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); }
+.wx-rain { text-align: right; font-size: 12px; color: var(--muted); }
+.wx-rain.wet { color: #63b3ed; font-weight: 600; }
 .year-progress { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--muted); }
 .yp-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--card2); overflow: hidden; max-width: 260px; }
 .yp-bar i { display: block; height: 100%; background: var(--accent); }
