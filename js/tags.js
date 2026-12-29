@@ -104,8 +104,10 @@ LF.Tags = (function () {
 
   async function remove(tag, count) {
     if (count && !await LF.confirm('Delete the tag ' + tag + '? It is taken off ' + count + (count === 1 ? ' person' : ' people') + '; the people stay.', 'Delete', true)) return;
-    const changed = members(tag).map(c => { c.tags = c.tags.filter(t => t !== tag); if (!c.tags.length) delete c.tags; return c; });
-    if (changed.length) LF.Store.putMany('contacts', changed);
+    LF.undoable('Deleted the tag ' + tag, () => {
+      const changed = members(tag).map(c => { c = Object.assign({}, c); c.tags = c.tags.filter(t => t !== tag); if (!c.tags.length) delete c.tags; return c; });
+      if (changed.length) LF.Store.putMany('contacts', changed);
+    });
     location.hash = '#/tags';
   }
 

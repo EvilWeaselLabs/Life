@@ -201,7 +201,7 @@ LF.Gifts = (function () {
       LF.field('Link', f.link),
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete gift', onclick: async () => {
-        if (await LF.confirm('Delete ' + (g.title || 'this gift') + '?', 'Delete', true)) { LF.Store.remove('gifts', g.id); sheet.close(); }
+        if (await LF.confirm('Delete ' + (g.title || 'this gift') + '?', 'Delete', true)) { LF.undoable('Deleted ' + (g.title || 'gift'), () => LF.Store.remove('gifts', g.id)); sheet.close(); }
       } }));
     const collect = () => {
       rec.contactIds = people.lfValue();

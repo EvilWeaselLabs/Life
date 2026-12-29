@@ -109,13 +109,6 @@ LF.Weather = (function () {
       old ? h('span', { class: 'wx-old', text: 'from ' + D.time(D.pad(new Date(f.at).getHours()) + ':' + D.pad(new Date(f.at).getMinutes())) }) : null);
   }
 
-  // The small symbol and high for a calendar day.
-  function badge(d) {
-    const w = day(d);
-    if (!w) return null;
-    return h('span', { class: 'wx-badge', title: kind(w.code)[1] + ', ' + w.hi + '\u00b0 / ' + w.lo + '\u00b0' }, symbol(w.code, 12), h('span', { text: w.hi + '\u00b0' }));
-  }
-
   // A day's 24 hours: [{ hour, temp, code, rain, night }], or null without them.
   function hours(d) {
     const f = forecast();
@@ -272,5 +265,5 @@ LF.Weather = (function () {
     setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 15 * 60000);
   }
 
-  return { start, refresh, find, line, badge, brief, place, render, townField };
+  return { start, refresh, find, line, brief, place, render, townField };
 })();

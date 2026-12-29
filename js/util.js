@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.48';
+LF.VERSION = '1.49';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -76,10 +76,12 @@ LF.iconEl = function (name, size, cls) {
 
 LF.toast = (function () {
   let timer = 0;
-  return function (msg, ms, isError) {
+  // An action such as { label: 'Undo', fn } adds a button to the message.
+  return function (msg, ms, isError, action) {
     const el = document.getElementById('toast');
     el.classList.toggle('error', !!isError);
     el.textContent = msg;
+    if (action) el.append(LF.h('button', { class: 'toast-action', text: action.label, onclick: () => { clearTimeout(timer); el.classList.remove('show'); el.hidden = true; action.fn(); } }));
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add('show'));
     clearTimeout(timer);
@@ -91,6 +93,21 @@ LF.toast = (function () {
 })();
 
 LF.toastError = function (msg, ms) { LF.toast(msg, ms || 5000, true); };
+
+// Runs a deletion, then offers for a few seconds to put back every record it changed.
+LF.undoable = function (message, fn) {
+  const TYPES = ['contacts', 'events', 'gifts', 'jobs', 'calendars'];
+  const before = {};
+  for (const t of TYPES) before[t] = new Map(LF.Store.all(t).map(r => [r.id, JSON.stringify(r)]));
+  fn();
+  const back = [];
+  for (const t of TYPES) for (const [id, was] of before[t]) {
+    const now = LF.Store.get(t, id);
+    if (!now || JSON.stringify(now) !== was) back.push([t, JSON.parse(was)]);
+  }
+  if (!back.length) return;
+  LF.toast(message, 8000, false, { label: 'Undo', fn: () => { for (const [t, r] of back) LF.Store.put(t, r); LF.toast('Put back'); } });
+};
 
 LF.uid = function () {
   const r = crypto.getRandomValues(new Uint8Array(8));

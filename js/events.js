@@ -112,12 +112,12 @@ LF.Events = (function () {
   async function removeAsk(ev, date, done, anchor) {
     if (ev.repeat && ev.repeat.freq) {
       LF.menu.open([
-        LF.menuItem('Delete only ' + D.fmt(date), () => { ev.skip = (ev.skip || []).concat(date); LF.Store.put('events', ev); done(); }),
-        LF.menuItem('Delete every time', () => { LF.Store.remove('events', ev.id); done(); }, 'danger')
+        LF.menuItem('Delete only ' + D.fmt(date), () => { LF.undoable('Deleted ' + (ev.title || 'event') + ' on ' + D.fmt(date), () => LF.Store.put('events', Object.assign({}, ev, { skip: (ev.skip || []).concat(date) }))); done(); }),
+        LF.menuItem('Delete every time', () => { LF.undoable('Deleted ' + (ev.title || 'event'), () => LF.Store.remove('events', ev.id)); done(); }, 'danger')
       ], anchor);
       return;
     }
-    if (await LF.confirm('Delete ' + (ev.title || 'this event') + '?', 'Delete', true)) { LF.Store.remove('events', ev.id); done(); }
+    if (await LF.confirm('Delete ' + (ev.title || 'this event') + '?', 'Delete', true)) { LF.undoable('Deleted ' + (ev.title || 'event'), () => LF.Store.remove('events', ev.id)); done(); }
   }
 
   // Opens the editor; preset fills a new event (date, time, people).
@@ -176,7 +176,7 @@ LF.Events = (function () {
       h('label', { class: 'switch-line' }, gift, h('span', null, h('b', { text: 'Gift needed' }), h('span', { class: 'field-hint', text: 'For weddings, new babies and the like: reminds me on Today and Gifts, like a birthday' }))),
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete event', onclick: async () => {
-        if (await LF.confirm('Delete ' + (ev.title || 'this event') + (ev.repeat && ev.repeat.freq ? ', every time it repeats' : '') + '?', 'Delete', true)) { LF.Store.remove('events', ev.id); sheet.close(); }
+        if (await LF.confirm('Delete ' + (ev.title || 'this event') + (ev.repeat && ev.repeat.freq ? ', every time it repeats' : '') + '?', 'Delete', true)) { LF.undoable('Deleted ' + (ev.title || 'event'), () => LF.Store.remove('events', ev.id)); sheet.close(); }
       } }));
     const collect = () => {
       rec.title = f.title.value.trim();

@@ -435,7 +435,7 @@ LF.People = (function () {
       LF.field('Notes', f.notes),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete ' + name(c), onclick: async () => {
         if (await LF.confirm('Delete ' + name(c) + ' and the gifts that are only for them? Events and shared gifts stay, without them.', 'Delete', true)) {
-          LF.Store.remove('contacts', c.id);
+          LF.undoable('Deleted ' + name(c), () => LF.Store.remove('contacts', c.id));
           sheet.close();
           location.hash = '#/people';
         }

@@ -96,8 +96,33 @@ LF.Jobs = (function () {
     LF.Store.setSetting('jobListOrder', names);
   }
 
+  const REPEATS = [['', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['fortnightly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year']];
+  const repeatText = r => (REPEATS.find(x => x[0] === r) || [])[1] || '';
+
+  // A repeating job's next date after d that is later than today; monthly and yearly keep to the day of the month it was set for.
+  function nextDate(d, r, dayOfMonth) {
+    const months = (x, n) => { const m = D.addMonths(x, n); return D.make(D.year(m), D.month(m), Math.min(dayOfMonth || D.day(x), D.daysIn(D.year(m), D.month(m)))); };
+    const step = x => r === 'daily' ? D.add(x, 1) : r === 'weekdays' ? D.add(x, D.weekday(x) === 5 ? 3 : D.weekday(x) === 6 ? 2 : 1)
+      : r === 'weekly' ? D.add(x, 7) : r === 'fortnightly' ? D.add(x, 14) : r === 'monthly' ? months(x, 1) : months(x, 12);
+    const today = D.today();
+    let n = step(d);
+    while (n <= today) n = step(n);
+    return n;
+  }
+
   function finish(j, outcome) {
     if (j.gift) j = { id: j.id, title: j.title, date: j.occasionDate, contactIds: j.contactIds, gift: true };
+    // A repeating job leaves this time in the history and moves on to its next date.
+    if (j.repeat && j.date) {
+      const next = nextDate(j.date, j.repeat, j.repeatDay);
+      const past = Object.assign({}, j, { id: LF.uid(), finished: Date.now(), outcome });
+      for (const k of ['repeat', 'repeatDay', 'order', 'created', 'updated']) delete past[k];
+      LF.Store.put('jobs', past);
+      LF.Store.put('jobs', Object.assign({}, j, { date: next }));
+      LF.haptic();
+      LF.toast((outcome === 'done' ? 'Done: ' : 'Not done: ') + j.title + '. Next ' + D.fmt(next));
+      return;
+    }
     LF.Store.put('jobs', Object.assign({}, j, { finished: Date.now(), outcome }));
     LF.haptic();
     LF.toast(outcome === 'done' ? 'Done: ' + j.title : 'Not done: ' + j.title);
@@ -126,7 +151,7 @@ LF.Jobs = (function () {
     return h('div', { class: 'job-row' + (late ? ' late' : '') },
       h('button', { class: 'job-tick', 'aria-label': 'Done: ' + j.title, title: 'Done', onclick: () => finish(j, 'done') }, LF.iconEl('check', 16)),
       h('button', { class: 'job-text', onclick: () => edit(j) },
-        h('span', { class: 'person-name' }, j.gift ? LF.iconEl('gift', 14, 'job-gift-icon') : null, j.title),
+        h('span', { class: 'person-name' }, j.gift ? LF.iconEl('gift', 14, 'job-gift-icon') : null, j.title, j.repeat && j.date ? h('span', { class: 'job-repeat', title: repeatText(j.repeat) }, LF.iconEl('repeat', 13)) : null),
         sub ? h('span', { class: 'person-sub', text: sub }) : null),
       ppl.length ? h('span', { class: 'avatar-stack' }, ppl.slice(0, 3).map(c => h('a', { class: 'avatar-link', href: '#/people/' + c.id, title: LF.People.name(c), 'aria-label': 'Open ' + LF.People.name(c) }, LF.avatar(c, 24)))) : null);
   }
@@ -141,7 +166,7 @@ LF.Jobs = (function () {
         h('span', { class: 'person-sub', text: (done ? 'Done ' : 'Not done ') + D.fmt(D.key(new Date(j.finished))) + (j.date ? ' \u00b7 was for ' + D.fmt(j.date) : '') + (ppl.length ? ' \u00b7 ' + ppl.map(LF.People.shortName).join(', ') : '') })),
       h('button', { class: 'text-btn small', text: 'Reopen', onclick: () => reopen(j) }),
       h('button', { class: 'icon-btn small', html: LF.icon('trash', 16), title: 'Delete from history', 'aria-label': 'Delete from history', onclick: async e => {
-        if (await LF.confirm('Delete "' + j.title + '" from the history?', 'Delete', true, e.currentTarget)) LF.Store.remove('jobs', j.id);
+        if (await LF.confirm('Delete "' + j.title + '" from the history?', 'Delete', true, e.currentTarget)) LF.undoable('Deleted ' + j.title, () => LF.Store.remove('jobs', j.id));
       } }));
   }
 
@@ -202,6 +227,7 @@ LF.Jobs = (function () {
     const f = {
       title: LF.input(rec.title, { placeholder: 'What needs doing?', autofocus: true }),
       date: LF.input(rec.date || '', { type: 'date' }),
+      repeat: LF.select(rec.repeat || '', REPEATS),
       list: LF.input(rec.list || '', { placeholder: 'None', autocapitalize: 'sentences' }),
       people: LF.People.picker(rec.contactIds || [], false, null, { open: id => { sheet.close('dismiss'); location.hash = '#/people/' + id; } }),
       notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Details' })
@@ -209,10 +235,12 @@ LF.Jobs = (function () {
     const collect = () => {
       rec.title = f.title.value.trim();
       rec.date = f.date.value;
+      rec.repeat = rec.date ? f.repeat.value : '';
+      rec.repeatDay = rec.repeat ? D.day(rec.date) : '';
       rec.list = f.list.value.trim();
       rec.contactIds = f.people.lfValue();
       rec.notes = f.notes.value.trim();
-      for (const k of ['date', 'list', 'notes']) if (!rec[k]) delete rec[k];
+      for (const k of ['date', 'repeat', 'repeatDay', 'list', 'notes']) if (!rec[k]) delete rec[k];
       if (!rec.contactIds.length) delete rec.contactIds;
       return rec;
     };
@@ -223,19 +251,26 @@ LF.Jobs = (function () {
     };
     const hint = h('span', { class: 'field-hint' });
     const noDate = h('button', { type: 'button', class: 'text-btn', text: 'No date', onclick: () => { f.date.value = ''; showHint(); } });
-    const showHint = () => { hint.textContent = f.date.value ? 'Shows on this day, then on today until it is ticked off' : 'No date: it waits under Lists'; noDate.hidden = !f.date.value; };
+    const showHint = () => {
+      hint.textContent = !f.date.value ? 'No date: it waits under Lists' : f.repeat.value ? 'When ticked off, it moves on to its next date' : 'Shows on this day, then on today until it is ticked off';
+      noDate.hidden = !f.date.value;
+      repeatField.hidden = !f.date.value;
+    };
+    const repeatField = LF.field('Repeat', f.repeat);
+    f.repeat.addEventListener('change', showHint);
     f.date.addEventListener('input', showHint);
     f.date.addEventListener('change', showHint);
-    showHint();
     const listChips = names.length ? h('div', { class: 'chips job-list-chips' }, names.map(n => h('button', { type: 'button', class: 'chip', text: n, onclick: () => { f.list.value = f.list.value.trim() === n ? '' : n; markChips(); } }))) : null;
     const markChips = () => { if (listChips) for (const c of listChips.children) c.classList.toggle('on', c.textContent === f.list.value.trim()); };
     f.list.addEventListener('input', markChips);
     markChips();
     const dateField = LF.field('Do by', h('div', { class: 'job-date' }, f.date, noDate));
     dateField.append(hint);
+    showHint();
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
       LF.field('Job', f.title),
       dateField,
+      repeatField,
       LF.field('List', h('div', {}, f.list, listChips), 'Shows the job in this list under Lists, with or without a date'),
       LF.field('With', f.people),
       LF.field('Notes', f.notes),
@@ -243,7 +278,7 @@ LF.Jobs = (function () {
         h('button', { type: 'button', class: 'pill-btn', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Done'),
         h('button', { type: 'button', class: 'pill-btn ghost', onclick: () => { if (read()) { finish(rec, 'dropped'); sheet.close(); } } }, LF.iconEl('close', 16), 'Not done')),
       isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete job', onclick: async () => {
-        if (await LF.confirm('Delete "' + j.title + '"? It will not go into the history.', 'Delete', true)) { LF.Store.remove('jobs', j.id); sheet.close(); }
+        if (await LF.confirm('Delete "' + j.title + '"' + (j.repeat ? ', every time it repeats' : '') + '? It will not go into the history.', 'Delete', true)) { LF.undoable('Deleted ' + j.title, () => LF.Store.remove('jobs', j.id)); sheet.close(); }
       } }));
     const sheet = LF.sheet.open({ title: isNew ? 'New job' : 'Job', body, doneLabel: 'Save', done: () => { if (!read()) return false; LF.Store.put('jobs', rec); },
       draft: { key, read: collect, restored: !!draft, discard: () => edit(j, preset) } });

@@ -257,8 +257,10 @@ LF.App = (function () {
         c.fixed ? h('span', { class: 'sheet-spacer' }) : h('button', { type: 'button', class: 'icon-btn small', html: LF.icon('trash', 16), 'aria-label': 'Delete calendar', onclick: async () => {
           const n = LF.Store.all('events').filter(e => e.calendar === c.id).length;
           if (n && !await LF.confirm('Delete ' + c.name + '? Its ' + n + ' events move to Personal.', 'Delete', true)) return;
-          for (const ev of LF.Store.all('events').filter(e => e.calendar === c.id)) { ev.calendar = 'personal'; LF.Store.put('events', ev); }
-          LF.Store.remove('calendars', c.id);
+          LF.undoable('Deleted ' + c.name, () => {
+            for (const ev of LF.Store.all('events').filter(e => e.calendar === c.id)) LF.Store.put('events', Object.assign({}, ev, { calendar: 'personal' }));
+            LF.Store.remove('calendars', c.id);
+          });
           drawCals();
         } }));
     }), h('button', { type: 'button', class: 'add-line', onclick: () => { LF.Store.putCalendar({ id: LF.uid(), name: 'New calendar', colour: LF.PALETTE[LF.Store.calendars().length % LF.PALETTE.length] }); drawCals(); } }, LF.iconEl('plus', 16), 'Add calendar'));
@@ -319,7 +321,7 @@ LF.App = (function () {
           LF.Sample.has() ? h('button', { type: 'button', onclick: () => { LF.Sample.clear(); sheet.close(); LF.toast('Example data removed'); } }, LF.iconEl('trash', 18), 'Remove the example data') : null,
           h('button', { type: 'button', class: 'danger', onclick: async () => {
             if (!await LF.confirm('Erase all people, events and gifts on this device?' + (LF.Sync.linked() ? ' The erase also reaches your Life server on the next sync.' : ' Export a backup first if you might want them back.'), 'Erase everything', true)) return;
-            for (const t of ['gifts', 'events', 'contacts']) for (const r of LF.Store.all(t)) LF.Store.remove(t, r.id);
+            LF.undoable('Erased everything', () => { for (const t of ['gifts', 'events', 'contacts']) for (const r of LF.Store.all(t)) LF.Store.remove(t, r.id); });
             sheet.close();
           } }, LF.iconEl('trash', 18), 'Erase everything')),
         h('p', { class: 'field-hint', text: 'Everything is kept in this browser on this device. Each device has its own copy unless it is linked to a Life server.' })),

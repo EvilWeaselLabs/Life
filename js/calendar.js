@@ -86,7 +86,7 @@ LF.Calendar = (function () {
         onclick: () => { cursor = d; location.hash = '#/day/' + d; },
         onkeydown: e => { if (e.key === 'Enter') { cursor = d; location.hash = '#/day/' + d; } },
         ondblclick: () => LF.Events.edit(null, { date: d }) },
-        h('span', { class: 'day-num', text: D.day(d) }), d >= today ? LF.Weather.badge(d) : null);
+        h('span', { class: 'day-num', text: D.day(d) }));
       list.slice(0, maxChips).forEach(o => cell.append(h('span', { class: 'chip-ev' + (small ? ' fill' : o.kind === 'event' && !o.ev.startTime ? ' solid' : ''), style: '--c:' + o.colour, text: o.title, title: (o.kind === 'event' && o.ev.startTime ? D.time(o.ev.startTime) + ' ' : '') + o.title })));
       if (list.length > maxChips) cell.append(h('span', { class: 'more', text: '+' + (list.length - maxChips) + (small ? '' : ' more') }));
       grid.append(cell);
@@ -145,7 +145,7 @@ LF.Calendar = (function () {
     const cols = 'grid-template-columns: 52px repeat(' + n + ', 1fr)';
     const head = h('div', { class: 'week-head', style: cols }, h('div'),
       days.map(d => h('button', { class: 'week-day' + (d === today ? ' today' : ''), onclick: () => { location.hash = '#/day/' + d; } },
-        h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) }), d >= today ? LF.Weather.badge(d) : null)));
+        h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) }))));
     const allRow = h('div', { class: 'week-allday', style: cols }, h('div', { class: 'gutter-label', text: 'all day' }),
       days.map(d => h('div', { class: 'allday-cell' }, allDay.filter(o => o.date <= d && o.end >= d).map(o =>
         h('button', { class: 'chip-ev solid', style: '--c:' + o.colour, text: o.title, onclick: () => LF.Events.open(o) })))));
