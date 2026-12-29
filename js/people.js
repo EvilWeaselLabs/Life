@@ -351,7 +351,7 @@ LF.People = (function () {
       row.lfRead = () => {
         const label = labelSel.value.trim();
         if (key === 'dates') { const d = valueEl.lfValue(); return d ? { label, date: d } : null; }
-        if (key === 'relations') { const v = valueEl.lfValue(); return v ? Object.assign({ label }, v) : null; }
+        if (key === 'relations') { const v = valueEl.lfValue(); return v ? Object.assign({ label }, v, it.from ? { from: it.from, was: it.was } : null) : null; }
         const v = valueEl.value.trim();
         return v ? { label, value: v } : null;
       };
@@ -404,6 +404,13 @@ LF.People = (function () {
     return box;
   }
 
+  // A label saved on the other person, as this person would say it: Parent of reads Child of, Sibling and Partner stay.
+  function viewLabel(label) {
+    if (!LF.Connections.kind(label)) return label;
+    const l = LF.Connections.phrase(label, false);
+    return l === 'Sibling of' ? 'Sibling' : l === 'Partner of' ? 'Partner' : l;
+  }
+
   // Search to pick someone in Life; a typed name with nobody picked is someone not in Life.
   function relationInput(it) {
     const pick = picker(it.contactId && LF.Store.get('contacts', it.contactId) ? [it.contactId] : [], true);
@@ -421,6 +428,11 @@ LF.People = (function () {
     const key = 'contacts:' + (c ? c.id : 'new');
     const draft = LF.drafts.get(key);
     const rec = draft || (c ? JSON.parse(JSON.stringify(c)) : Object.assign({ giftReminders: true }, preset || {}));
+    // Connections saved on the other person are shown here too, marked with who holds them.
+    if (c && !draft) for (const x of LF.Connections.incoming(c)) if (!(c.relations || []).some(r => r.contactId === x.other.id)) {
+      const label = viewLabel(x.label);
+      rec.relations = (rec.relations || []).concat({ label, contactId: x.other.id, from: x.other.id, was: label });
+    }
     let photo = rec.photo || '';
     const avatarBox = h('div', { class: 'photo-pick' });
     const photoInput = h('input', { type: 'file', accept: 'image/*', hidden: true });
@@ -492,11 +504,21 @@ LF.People = (function () {
       done: () => {
         collect();
         if (!rec.first && !rec.last && !rec.nickname && !rec.company) { LF.toastError('Add a name first'); return false; }
+        // A connection held by the other person stays there unless it was changed or removed here; a changed one moves here.
+        const kept = new Set((rec.relations || []).filter(r => r.from && r.contactId === r.from && r.label === r.was).map(r => r.from));
+        const own = (rec.relations || []).filter(r => !r.from || !kept.has(r.from) || r.contactId !== r.from || r.label !== r.was).map(r => { const o = Object.assign({}, r); delete o.from; delete o.was; return o; });
+        if (own.length) rec.relations = own; else delete rec.relations;
+        let others = false;
+        if (c) for (const x of LF.Connections.incoming(c)) {
+          if (kept.has(x.other.id) || (c.relations || []).some(r => r.contactId === x.other.id)) continue;
+          LF.Store.put('contacts', Object.assign({}, x.other, { relations: (x.other.relations || []).filter(r => r.contactId !== c.id) }));
+          others = true;
+        }
         const saved = LF.Store.put('contacts', rec);
         // Only one contact is Me.
         if (saved.me) for (const o of LF.Store.all('contacts')) if (o.me && o.id !== saved.id) { delete o.me; LF.Store.put('contacts', o); }
         if (isNew) location.hash = '#/people/' + saved.id;
-        if (JSON.stringify((c && c.relations) || []) !== JSON.stringify(saved.relations || [])) setTimeout(() => LF.Connections.suggest(c || { id: saved.id }), 250);
+        if (others || JSON.stringify((c && c.relations) || []) !== JSON.stringify(saved.relations || [])) setTimeout(() => LF.Connections.suggest(c || { id: saved.id }), 250);
       }
     });
   }
