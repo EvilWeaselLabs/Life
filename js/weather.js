@@ -30,7 +30,7 @@ LF.Weather = (function () {
     busy = true;
     try {
       const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon +
-        '&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
         '&timezone=auto&forecast_days=' + DAYS;
       const res = await fetch(url, { cache: 'no-store', credentials: 'omit' });
       const j = res.ok ? await res.json() : null;
@@ -53,10 +53,10 @@ LF.Weather = (function () {
     return { name: [r.name, r.admin1, r.country].filter((x, i, a) => x && a.indexOf(x) === i).join(', '), lat: r.latitude, lon: r.longitude };
   }
 
-  // Weather codes as symbol names and words.
-  function kind(code) {
-    if (code === 0) return ['sun', 'Clear'];
-    if (code <= 2) return ['partly', 'Partly cloudy'];
+  // Weather codes as symbol names and words; night shows the moon.
+  function kind(code, night) {
+    if (code === 0) return [night ? 'moon' : 'sun', 'Clear'];
+    if (code <= 2) return [night ? 'partly-night' : 'partly', 'Partly cloudy'];
     if (code === 3) return ['cloud', 'Cloudy'];
     if (code === 45 || code === 48) return ['fog', 'Fog'];
     if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'Snow'];
@@ -85,7 +85,7 @@ LF.Weather = (function () {
     return null;
   }
 
-  const symbol = (code, size) => LF.iconEl(kind(code)[0], size || 16, 'wx-ic');
+  const symbol = (code, size, night) => LF.iconEl(kind(code, night)[0], size || 16, 'wx-ic');
 
   // The line for Today or a day page, or null without a forecast for that day.
   function line(d) {
@@ -98,9 +98,10 @@ LF.Weather = (function () {
     if (today) { const r = rainFrom(); if (r) parts.push(r === 'now' ? 'rain now' : 'rain from ' + D.time(r)); }
     else if (w.rain >= 50) parts.push('rain likely');
     const code = today && f.current ? f.current.weather_code : w.code;
+    const night = today && f.current && f.current.is_day === 0;
     const old = Date.now() - f.at > OLD_MS;
     return h('div', { class: 'wx-line', title: kind(code)[1] + ' in ' + place().name },
-      symbol(code, 18), h('span', { text: parts.join(' \u00b7 ') }),
+      symbol(code, 18, night), h('span', { text: parts.join(' \u00b7 ') }),
       old ? h('span', { class: 'wx-old', text: 'from ' + D.time(D.pad(new Date(f.at).getHours()) + ':' + D.pad(new Date(f.at).getMinutes())) }) : null);
   }
 

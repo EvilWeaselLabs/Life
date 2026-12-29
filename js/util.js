@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.42';
+LF.VERSION = '1.43';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -55,6 +55,8 @@ LF.ICONS = {
   job: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
   share: '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8 11H6.5v9.5h11V11H16"/>',
   partly: '<path d="M8 3.5v1.5M3.5 8H5M4.8 4.8l1 1M11.2 4.8l-1 1"/><path d="M5.8 10.4A3 3 0 1 1 11 7.6"/><path d="M8.5 19.5h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8.5 19.5z"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/>',
+  'partly-night': '<path d="M11.5 8.6A3.3 3.3 0 0 1 7.2 4a4.3 4.3 0 1 0 4.3 4.6z"/><path d="M8.5 19.5h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8.5 19.5z"/>',
   cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.6A3.2 3.2 0 0 0 7 18.5z"/>',
   rain: '<path d="M7 14.5h10.5a3.8 3.8 0 0 0 .5-7.6 5.8 5.8 0 0 0-11.1 1.5A3.1 3.1 0 0 0 7 14.5z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>',
   snow: '<path d="M7 14.5h10.5a3.8 3.8 0 0 0 .5-7.6 5.8 5.8 0 0 0-11.1 1.5A3.1 3.1 0 0 0 7 14.5z"/><path d="M8.5 18.5h.01M12 20h.01M15.5 18.5h.01" stroke-width="2.4"/>',

@@ -39,12 +39,12 @@ LF.Today = (function () {
 
     const drafts = LF.draftBlock('events', r => r.title, id => LF.Events.edit(id ? LF.Store.get('events', id) : null));
     if (drafts) page.append(drafts);
-    page.append(h('section', { class: 'block' },
-      h('div', { class: 'block-head' }, h('h3', { text: 'Today' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => LF.Events.edit(null, { date: today }) })),
-      todays.length ? h('div', { class: 'card mini-list' }, todays.map(o => {
+    if (todays.length) page.append(h('section', { class: 'block' },
+      h('h3', { text: 'Today' }),
+      h('div', { class: 'card mini-list' }, todays.map(o => {
         const done = o.kind === 'event' && o.ev.startTime && D.mins(o.ev.endTime || o.ev.startTime) < now;
         return LF.Events.row(Object.assign({}, o, { past: done }));
-      })) : h('p', { class: 'muted pad-s', text: 'Nothing planned. A clear day.' })));
+      }))));
 
     if (jobs.length) {
       page.append(h('section', { class: 'block' },
