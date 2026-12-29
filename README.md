@@ -17,6 +17,7 @@ All of the data is one JSON document. Each device keeps its own copy in the brow
 - People in editors: in the job, event and gift editors, tap a chosen person's name to open them (the editor keeps any changes as a draft); the cross beside the name removes them.
 - Drafts: tapping outside an editor for a person, event, gift or job (or pressing Esc) keeps what was typed as a draft on that device. Opening the same editor again brings it back, with Discard to start afresh; Cancel and Save clear it. Drafts are listed where they belong, each with a button to discard it: jobs at the top of Jobs, people at the top of the People list, gifts under the Gifts search, and events at the top of Today and above the calendar.
 - Gifts: ideas, bought and given, each for one or more people (or an event), with the occasion, year, price, link and notes. A shared gift shows on each person's page, with who else it is for. Gift reminders are set in Settings, as many as you like (1 month, 1 week and 1 day before by default). Tap the circle to move an idea to bought and then given; it picks the person's next occasion. The Gifts page keeps its title and search in place while scrolling, and shows what is coming up and whether each person is sorted, every open idea by person, and what was given in any year with the count and total spent. A person's page has a quick idea box (saved on Return or when you tap away) and their gift history by year.
+- Weather: type a town under Weather in Settings (Calendar). Today and each day page then show a line with the temperature now, the high and low, and when rain is likely, and the next 7 days in the calendar show a small symbol and the high. It comes from Open-Meteo (no account; only the town's position is sent), refreshes about once an hour, and keeps the last forecast for offline use, marked with its time once it is a few hours old. An empty town turns it off.
 - Search (`/` or Cmd K): people, events (with the next or last date), jobs (open ones first, by title, notes, list or people, then finished ones), gifts and notes.
 - Import contacts from a .vcf file exported from iPhone, Mac or Google Contacts. People already in Life with the same name only have their empty details filled in.
 - Light and dark modes (following the system by default) and a choice of colour: orange, amber, coral, rose, violet, blue, teal or green. The colour also tints the backgrounds. Typeface: Sans (the default), Serif, or Mixed (serif headings with sans text).
@@ -160,6 +161,7 @@ Over HTTPS the app works offline once it has been opened. Life looks for a new v
 | `js/sample.js` | Made-up example data |
 | `js/app.js` | Start-up, navigation, sidebar and settings |
 | `sw.js` | Offline cache for the app files |
+| `js/weather.js` | Weather for the town in Settings, for Today, day pages and the calendar |
 | `js/update.js` | Looks for new versions and offers them on the version label |
 | `server/life_server.py` | The Life server |
 | `server/config.example.json` | Server settings to copy |

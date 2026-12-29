@@ -26,6 +26,7 @@ LF.Today = (function () {
     page.append(h('header', { class: 'today-head' },
       h('div', { class: 'today-kicker', text: D.DAYS[D.weekday(today)] }),
       h('h1', { class: 'today-date', text: D.day(today) + ' ' + D.MONTHS[D.month(today) - 1] }),
+      LF.Weather.line(today),
       h('div', { class: 'year-progress', title: 'Day ' + dayOfYear + ' of ' + yearDays },
         h('div', { class: 'yp-bar' }, h('i', { style: 'width:' + (dayOfYear / yearDays * 100).toFixed(1) + '%' })),
         h('span', { text: yearDays - dayOfYear === 0 ? 'Last day of ' + y : (yearDays - dayOfYear) + ' days left in ' + y }))));

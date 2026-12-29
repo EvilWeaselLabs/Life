@@ -86,7 +86,7 @@ LF.Calendar = (function () {
         onclick: () => { cursor = d; location.hash = '#/day/' + d; },
         onkeydown: e => { if (e.key === 'Enter') { cursor = d; location.hash = '#/day/' + d; } },
         ondblclick: () => LF.Events.edit(null, { date: d }) },
-        h('span', { class: 'day-num', text: D.day(d) }));
+        h('span', { class: 'day-num', text: D.day(d) }), d >= today ? LF.Weather.badge(d) : null);
       list.slice(0, maxChips).forEach(o => cell.append(h('span', { class: 'chip-ev' + (small ? ' fill' : o.kind === 'event' && !o.ev.startTime ? ' solid' : ''), style: '--c:' + o.colour, text: o.title, title: (o.kind === 'event' && o.ev.startTime ? D.time(o.ev.startTime) + ' ' : '') + o.title })));
       if (list.length > maxChips) cell.append(h('span', { class: 'more', text: '+' + (list.length - maxChips) + (small ? '' : ' more') }));
       grid.append(cell);
@@ -118,7 +118,7 @@ LF.Calendar = (function () {
     const bar = LF.backBar('#/calendar/month/' + d);
     bar.append(h('div', { class: 'bar-extra' },
       h('div', { class: 'day-head' },
-        h('div', null, h('h1', { text: D.fmt(d, 'day') }), h('div', { class: 'muted', text: D.rel(d) + ' \u00b7 ' + D.year(d) })),
+        h('div', null, h('h1', { text: D.fmt(d, 'day') }), h('div', { class: 'muted', text: D.rel(d) + ' \u00b7 ' + D.year(d) }), LF.Weather.line(d)),
         h('div', { class: 'cal-nav' },
           h('button', { class: 'icon-btn', html: LF.icon('back'), 'aria-label': 'Previous day', onclick: () => move(-1) }),
           h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next day', onclick: () => move(1) }),
@@ -145,7 +145,7 @@ LF.Calendar = (function () {
     const cols = 'grid-template-columns: 52px repeat(' + n + ', 1fr)';
     const head = h('div', { class: 'week-head', style: cols }, h('div'),
       days.map(d => h('button', { class: 'week-day' + (d === today ? ' today' : ''), onclick: () => { location.hash = '#/day/' + d; } },
-        h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) }))));
+        h('span', { text: D.DAYS[D.weekday(d)].slice(0, 3) }), h('b', { text: D.day(d) }), d >= today ? LF.Weather.badge(d) : null)));
     const allRow = h('div', { class: 'week-allday', style: cols }, h('div', { class: 'gutter-label', text: 'all day' }),
       days.map(d => h('div', { class: 'allday-cell' }, allDay.filter(o => o.date <= d && o.end >= d).map(o =>
         h('button', { class: 'chip-ev solid', style: '--c:' + o.colour, text: o.title, onclick: () => LF.Events.open(o) })))));
