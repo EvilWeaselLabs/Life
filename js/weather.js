@@ -65,8 +65,10 @@ LF.Weather = (function () {
     return ['rain', 'Rain'];
   }
 
-  // One day's forecast: { code, hi, lo, rain } for today and the next six days.
+  // One day's forecast: { code, hi, lo, rain } for today and the next six days, summed from its hours as on the Weather tab.
   function day(d) {
+    const list = hours(d);
+    if (list) return sum(list);
     const f = forecast();
     const i = f ? f.daily.time.indexOf(d) : -1;
     if (i < 0) return null;
@@ -154,12 +156,17 @@ LF.Weather = (function () {
   const wetWord = x => ({ snow: 'snow', storm: 'storms' })[kind(x.code)[0]] || 'rain';
   const at = x => D.time(D.pad(x.hour) + ':00');
 
-  // The weather that best sums up some hours: the most severe kind seen in two or more of them, else the most common.
+  // An hour's kind as the rain outlook sees it: rain, snow and storms only when likely, and rain whenever it is likely.
+  const WET = ['rain', 'snow', 'storm'];
+  const hourKind = x => { const k = kind(x.code)[0]; return WET.includes(k) ? (wet(x) ? k : 'cloud') : wet(x) ? 'rain' : k; };
+
+  // The weather that best sums up some hours: likely storms, snow or rain in any of them, else fog or cloud in two or more, else the most common.
   function sum(list) {
-    const kinds = list.map(x => kind(x.code)[0]);
-    const pick = SEVERE.find(k => kinds.filter(x => x === k).length >= 2);
-    const x = pick ? list.find(y => kind(y.code)[0] === pick) : list.slice().sort((a, b) => kinds.filter(k => k === kind(b.code)[0]).length - kinds.filter(k => k === kind(a.code)[0]).length)[0];
-    return { code: x.code, night: list.filter(y => y.night).length > list.length / 2, hi: Math.max(...list.map(y => y.temp)), lo: Math.min(...list.map(y => y.temp)), rain: Math.max(...list.map(y => y.rain)) };
+    const kinds = list.map(hourKind);
+    const pick = SEVERE.find(k => kinds.filter(x => x === k).length >= (k === 'fog' || k === 'cloud' ? 2 : 1));
+    const x = pick ? list.find(y => hourKind(y) === pick) : list.slice().sort((a, b) => kinds.filter(k => k === hourKind(b)).length - kinds.filter(k => k === hourKind(a)).length)[0];
+    const k = hourKind(x);
+    return { code: k === kind(x.code)[0] ? x.code : k === 'rain' ? 61 : 3, night: list.filter(y => y.night).length > list.length / 2, hi: Math.max(...list.map(y => y.temp)), lo: Math.min(...list.map(y => y.temp)), rain: Math.max(...list.map(y => y.rain)) };
   }
 
   const PARTS = [['Early hours', 0], ['Morning', 6], ['Afternoon', 12], ['Evening', 18]];
