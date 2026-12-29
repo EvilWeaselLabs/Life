@@ -105,7 +105,7 @@ LF.VCard = (function () {
       const custom = p.group ? labels[p.group] : '';
       switch (p.name) {
         case 'FN': fn = unescape(v).trim(); break;
-        case 'N': { const n = split(v, ';').map(unescape); c.last = (n[0] || '').trim(); c.first = [n[1], n[2]].filter(Boolean).join(' ').trim(); break; }
+        case 'N': { const n = split(v, ';').map(unescape); c.last = (n[0] || '').trim(); c.first = (n[1] || '').trim(); c.middle = (n[2] || '').trim(); break; }
         case 'NICKNAME': c.nickname = unescape(v).trim(); break;
         case 'ORG': c.company = split(v, ';').map(unescape).filter(Boolean).join(', '); break;
         case 'TITLE': c.title = unescape(v).trim(); break;
@@ -176,7 +176,7 @@ LF.VCard = (function () {
 
   // One contact's shareable details as a vCard 3.0; notes, tags and connections stay private.
   function fromContact(c) {
-    const out = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + esc(c.last || '') + ';' + esc(c.first || '') + ';;;', 'FN:' + esc(LF.People.name(c))];
+    const out = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + esc(c.last || '') + ';' + esc(c.first || '') + ';' + esc(c.middle || '') + ';;', 'FN:' + esc(LF.People.fullName(c))];
     if (c.nickname) out.push('NICKNAME:' + esc(c.nickname));
     if (c.company) out.push('ORG:' + esc(c.company));
     if (c.title) out.push('TITLE:' + esc(c.title));

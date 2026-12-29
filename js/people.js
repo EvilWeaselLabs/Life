@@ -24,6 +24,11 @@ LF.People = (function () {
 
   function shortName(c) { return c.nickname || c.first || name(c); }
 
+  // The name with any middle name, for the person's own page.
+  function fullName(c) {
+    return c && c.middle && (c.first || c.last) ? [c.first, c.middle, c.last].filter(Boolean).join(' ') : name(c);
+  }
+
   function tags() {
     const set = new Set();
     for (const c of LF.Store.all('contacts')) for (const t of c.tags || []) set.add(t);
@@ -31,7 +36,7 @@ LF.People = (function () {
   }
 
   function haystack(c) {
-    return LF.fold([name(c), c.nickname, c.company, c.title, c.notes, c.howMet, (c.tags || []).join(' '),
+    return LF.fold([name(c), c.middle, c.nickname, c.company, c.title, c.notes, c.howMet, (c.tags || []).join(' '),
       ...(c.phones || []).map(x => x.value), ...(c.emails || []).map(x => x.value), ...(c.addresses || []).map(x => x.value)].join(' '));
   }
 
@@ -273,7 +278,7 @@ LF.People = (function () {
         h('button', { class: 'text-btn', text: 'Edit', onclick: () => edit(c) })),
       h('div', { class: 'hero' },
         c.photo ? h('button', { class: 'photo-open', 'aria-label': 'Show photo', onclick: () => showPhoto(c) }, LF.avatar(c, 96)) : LF.avatar(c, 96),
-        h('h2', { class: 'hero-name', text: name(c) }),
+        h('h2', { class: 'hero-name', text: fullName(c) }),
         c.nickname && (c.first || c.last) ? h('div', { class: 'muted', text: '"' + c.nickname + '"' }) : null,
         c.title || c.company ? h('div', { class: 'muted', text: [c.title, c.company].filter(Boolean).join(' at ') }) : null,
         (c.tags || []).length ? h('div', { class: 'chips center' }, c.tags.map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t))) : null),
@@ -431,6 +436,7 @@ LF.People = (function () {
     showPhoto();
     const f = {
       first: LF.input(rec.first, { placeholder: 'First name', autofocus: true, autocapitalize: 'words' }),
+      middle: LF.input(rec.middle, { placeholder: 'Middle name', autocapitalize: 'words' }),
       last: LF.input(rec.last, { placeholder: 'Last name', autocapitalize: 'words' }),
       nickname: LF.input(rec.nickname, { placeholder: 'Nickname' }),
       company: LF.input(rec.company, { placeholder: 'Company' }),
@@ -452,7 +458,7 @@ LF.People = (function () {
     };
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
       photoInput, avatarBox,
-      h('div', { class: 'group' }, f.first, f.last, f.nickname),
+      h('div', { class: 'group' }, f.first, f.middle, f.last, f.nickname),
       h('div', { class: 'group' }, f.company, f.title),
       LF.field('Birthday', f.birthday, 'The year is optional'),
       h('div', { class: 'group' }, lists.phones, lists.emails, lists.addresses),
@@ -470,7 +476,7 @@ LF.People = (function () {
         }
       } }));
     const collect = () => {
-      for (const k of ['first', 'last', 'nickname', 'company', 'title', 'howMet', 'notes']) rec[k] = f[k].value.trim();
+      for (const k of ['first', 'middle', 'last', 'nickname', 'company', 'title', 'howMet', 'notes']) rec[k] = f[k].value.trim();
       rec.birthday = f.birthday.lfValue();
       rec.tags = f.tags.lfValue();
       rec.giftReminders = f.gifts.checked;
@@ -585,5 +591,5 @@ LF.People = (function () {
     return box;
   }
 
-  return { render, edit, name, shortName, tags, picker, birthdayText, haystack, dateInput, sortKey };
+  return { render, edit, name, shortName, fullName, tags, picker, birthdayText, haystack, dateInput, sortKey };
 })();
