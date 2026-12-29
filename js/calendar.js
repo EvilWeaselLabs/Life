@@ -50,7 +50,7 @@ LF.Calendar = (function () {
 
   function toolbar() {
     const seg = h('div', { class: 'seg', role: 'tablist' }, VIEWS.map(([v, label]) =>
-      h('button', { class: v === view ? 'on' : '', role: 'tab', 'aria-selected': String(v === view), text: label, onclick: () => go(v) })));
+      h('button', { class: v === view ? 'on' : '', role: 'tab', 'aria-selected': String(v === view), text: label, onclick: () => go(v, v === 'birthdays' ? D.today() : null) })));
     return h('div', { class: 'cal-toolbar' },
       h('h1', { class: 'cal-title', text: title() }),
       h('div', { class: 'cal-nav' },
@@ -217,10 +217,11 @@ LF.Calendar = (function () {
     if (anchor && !agendaBack) requestAnimationFrame(() => { body.scrollTop += anchor.getBoundingClientRect().top - body.getBoundingClientRect().top - 50; });
   }
 
-  // Birthdays and other yearly dates for twelve months from the cursor's month.
+  // Birthdays and other yearly dates for twelve months, starting today when today falls in them.
   function birthdays(body) {
     const today = D.today();
-    const from = D.make(D.year(cursor), D.month(cursor), 1), to = D.add(D.addMonths(from, 12), -1);
+    const first = D.make(D.year(cursor), D.month(cursor), 1);
+    const from = first <= today && today < D.addMonths(first, 12) ? today : first, to = D.add(D.addMonths(from, 12), -1);
     const list = LF.Occ.between(from, to).filter(o => o.kind === 'birthday' || o.kind === 'date').sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
     const box = h('div', { class: 'agenda' });
     let lastMonth = '';
