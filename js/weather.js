@@ -88,6 +88,9 @@ LF.Weather = (function () {
     return null;
   }
 
+  // A low and high as a range, such as 7\u00b0 to 9\u00b0.
+  const range = w => w.lo === w.hi ? w.hi + '\u00b0' : w.lo + '\u00b0 to ' + w.hi + '\u00b0';
+
   // A symbol coloured by its kind of weather.
   const symbol = (code, size, night) => { const k = kind(code, night)[0]; return LF.iconEl(k, size || 16, 'wx-ic wx-' + k); };
 
@@ -98,7 +101,7 @@ LF.Weather = (function () {
     const today = d === D.today();
     const parts = [];
     if (today && f.current) parts.push(Math.round(f.current.temperature_2m) + '\u00b0 now');
-    parts.push(w.hi + '\u00b0 / ' + w.lo + '\u00b0');
+    parts.push(range(w));
     if (today) { const r = rainFrom(); if (r) parts.push(r === 'now' ? 'rain now' : 'rain from ' + D.time(r)); }
     else if (w.rain >= 50) parts.push('rain likely');
     const code = today && f.current ? f.current.weather_code : w.code;
@@ -224,8 +227,8 @@ LF.Weather = (function () {
     const hero = h('div', { class: 'wx-hero card' },
       symbol(nowCode, 52, nowNight),
       h('div', { class: 'wx-hero-text' },
-        h('div', { class: 'wx-big', text: isToday && f.current ? Math.round(f.current.temperature_2m) + '\u00b0' : all.hi + '\u00b0 / ' + all.lo + '\u00b0' }),
-        h('div', { class: 'wx-what', text: kind(nowCode)[1] + (isToday ? ' \u00b7 ' + all.hi + '\u00b0 / ' + all.lo + '\u00b0' : '') }),
+        h('div', { class: 'wx-big', text: isToday && f.current ? Math.round(f.current.temperature_2m) + '\u00b0' : range(all) }),
+        h('div', { class: 'wx-what', text: kind(nowCode)[1] + (isToday ? ' \u00b7 ' + range(all) : '') }),
         h('div', { class: 'wx-outlook', text: outlook(list, d) })));
     // One block per hour, coloured by its weather, with a few temperatures above and times below.
     const strip = h('div', { class: 'wx-strip card' },
@@ -238,7 +241,7 @@ LF.Weather = (function () {
         h('div', { class: 'wx-part-name', text: name }),
         h('div', { class: 'wx-part-hours', text: D.time(D.pad(from) + ':00') + ' to ' + D.time(D.pad((from + 6) % 24) + ':00') }),
         symbol(s2.code, 30, s2.night),
-        h('div', { class: 'wx-part-temp', text: s2.hi === s2.lo ? s2.hi + '\u00b0' : s2.hi + '\u00b0 / ' + s2.lo + '\u00b0' }),
+        h('div', { class: 'wx-part-temp', text: range(s2) }),
         h('div', { class: 'wx-part-rain' + (s2.rain >= 50 ? ' wet' : ''), text: s2.rain >= 20 ? s2.rain + '% rain' : 'Dry' }));
     }));
     const page = h('div', { class: 'wx-page' }, head, hero, strip, parts);
