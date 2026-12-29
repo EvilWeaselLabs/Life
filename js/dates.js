@@ -100,6 +100,14 @@ LF.D = (function () {
     return out;
   }
 
+  // UK clock changes: the last Sunday of March and of October.
+  function clockChanges(y) {
+    return [
+      [nthWeekday(y, 3, 0, -1), 'Clocks go forward (summer time starts)'],
+      [nthWeekday(y, 10, 0, -1), 'Clocks go back (summer time ends)']
+    ];
+  }
+
   // Days that often call for a card or a gift.
   function occasions(y) {
     return [
@@ -117,7 +125,7 @@ LF.D = (function () {
     ];
   }
 
-  return { DAY, MONTHS, DAYS, pad, key, parse, make, today, add, addMonths, diff, daysIn, weekday, year, month, day, leap, valid, weekStart, nowMinutes, mins, time, fmt, rel, easter, nthWeekday, bankHolidays, occasions };
+  return { DAY, MONTHS, DAYS, pad, key, parse, make, today, add, addMonths, diff, daysIn, weekday, year, month, day, leap, valid, weekStart, nowMinutes, mins, time, fmt, rel, easter, nthWeekday, bankHolidays, occasions, clockChanges };
 })();
 
 // Expands events, birthdays, dates and holidays into occurrences for a range of days.
@@ -155,7 +163,7 @@ LF.Occ = (function () {
     if (cals.holidays && !cals.holidays.hidden) {
       for (let y = D.year(from); y <= D.year(to); y++) {
         const seen = new Set();
-        for (const [d, name] of D.bankHolidays(y).concat(D.occasions(y))) {
+        for (const [d, name] of D.bankHolidays(y).concat(D.occasions(y), D.clockChanges(y))) {
           if (d < from || d > to || seen.has(d + name)) continue;
           seen.add(d + name);
           out.push({ kind: 'holiday', id: 'holidays@' + d + name, title: name, date: d, end: d, start: '', colour: cals.holidays.colour, cal: 'holidays' });
