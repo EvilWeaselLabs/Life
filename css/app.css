@@ -318,6 +318,8 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .wx-part.past { opacity: .45; }
 .wx-part.now { box-shadow: inset 0 0 0 2px var(--accent); }
 .wx-part-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.wx-part-hours { font-size: 11px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+.wx-cell.part-start { margin-left: 5px; }
 .wx-part-temp { font-size: 17px; font-weight: 600; }
 .wx-part-rain { font-size: 13px; color: var(--muted); }
 .wx-part-rain.wet { color: #5aa9ec; font-weight: 600; }

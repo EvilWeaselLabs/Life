@@ -237,12 +237,13 @@ LF.Weather = (function () {
     // One block per hour, coloured by its weather, with a few temperatures above and times below.
     const strip = h('div', { class: 'wx-strip card' },
       h('div', { class: 'wx-strip-temps' }, list.map(x => h('span', { text: x.hour % 3 === 0 ? x.temp + '\u00b0' : '' }))),
-      h('div', { class: 'wx-strip-bar' }, list.map(x => h('span', { class: 'wx-cell wx-' + kind(x.code, x.night)[0] + (wet(x) ? ' wet' : '') + (isToday && x.hour < nowHour ? ' past' : '') + (isToday && x.hour === nowHour ? ' now' : ''), title: at(x) + ' \u00b7 ' + kind(x.code)[1] + ' \u00b7 ' + x.temp + '\u00b0' + (x.rain >= 10 ? ' \u00b7 ' + x.rain + '% rain' : '') }))),
+      h('div', { class: 'wx-strip-bar' }, list.map(x => h('span', { class: 'wx-cell wx-' + kind(x.code, x.night)[0] + (x.hour && x.hour % 6 === 0 ? ' part-start' : '') + (wet(x) ? ' wet' : '') + (isToday && x.hour < nowHour ? ' past' : '') + (isToday && x.hour === nowHour ? ' now' : ''), title: at(x) + ' \u00b7 ' + kind(x.code)[1] + ' \u00b7 ' + x.temp + '\u00b0' + (x.rain >= 10 ? ' \u00b7 ' + x.rain + '% rain' : '') }))),
       h('div', { class: 'wx-strip-times' }, list.map(x => h('span', { text: x.hour % 6 === 0 ? at(x) : '' }))));
     const parts = h('div', { class: 'wx-parts' }, PARTS.map(([name, from]) => {
       const part = list.slice(from, from + 6), s2 = sum(part);
       return h('div', { class: 'wx-part card' + (isToday && from + 6 <= nowHour ? ' past' : '') + (isToday && nowHour >= from && nowHour < from + 6 ? ' now' : '') },
         h('div', { class: 'wx-part-name', text: name }),
+        h('div', { class: 'wx-part-hours', text: D.time(D.pad(from) + ':00') + ' to ' + D.time(D.pad((from + 6) % 24) + ':00') }),
         symbol(s2.code, 30, s2.night),
         h('div', { class: 'wx-part-temp', text: s2.hi === s2.lo ? s2.hi + '\u00b0' : s2.hi + '\u00b0 / ' + s2.lo + '\u00b0' }),
         h('div', { class: 'wx-part-rain' + (s2.rain >= 50 ? ' wet' : ''), text: s2.rain >= 20 ? s2.rain + '% rain' : 'Dry' }));
