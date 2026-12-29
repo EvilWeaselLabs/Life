@@ -195,12 +195,12 @@ LF.People = (function () {
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
     chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)));
-    const addTag = h('div', { class: 'chip-row' }, h('button', { class: 'chip chip-add', title: 'New tag', 'aria-label': 'New tag', onclick: () => LF.Tags.create() }, LF.iconEl('plus', 14), 'New tag'));
+    const connLink = h('a', { class: 'text-btn conn-link', href: '#/connections' }, LF.iconEl('network', 18), 'Connections');
     search.addEventListener('input', () => { query = search.value; clear.hidden = !query; fill(); });
     const sortSel = LF.select(sort, [['name', 'Name'], ['birthday', 'Next birthday'], ['recent', 'Recently added']], { class: 'mini-select', 'aria-label': 'Sort', onchange: e => { sort = e.target.value; fill(); } });
     const top = h('div', { class: 'list-top' },
-      h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('a', { class: 'icon-btn', href: '#/connections', html: LF.icon('network'), title: 'Connections', 'aria-label': 'Connections' }), h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
-      h('div', { class: 'search-wrap' }, search, clear), chips, addTag);
+      h('div', { class: 'list-head' }, h('h1', { text: 'People' }), sortSel, h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'Add a person', 'aria-label': 'Add a person', onclick: () => edit(null) })),
+      h('div', { class: 'search-wrap' }, search, clear), chips, connLink);
     pane.append(top, rows, strip);
     fill();
     // The strip starts below the fixed top of the list.

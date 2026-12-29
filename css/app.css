@@ -213,6 +213,7 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .tag-link:hover, .chip-add:hover { color: var(--fg); }
 .chip-add { padding: 5px 8px; color: var(--accent); }
 .chip-row { display: flex; margin: -4px 0 8px; }
+.conn-link { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 6px -10px; }
 .chip-row .chip-add { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 8px; }
 .person-chip { color: var(--fg); padding: 3px 10px 3px 3px; }
 .chip-x { display: inline-flex; color: var(--muted); margin-left: 2px; }
