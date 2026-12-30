@@ -130,7 +130,9 @@ LF.Jobs = (function () {
       const past = Object.assign({}, j, { id: LF.uid(), finished: Date.now(), outcome });
       for (const k of ['repeat', 'repeatDay', 'order', 'created', 'updated']) delete past[k];
       LF.Store.put('jobs', past);
-      LF.Store.put('jobs', Object.assign({}, j, { date: next }));
+      const fresh = Object.assign({}, j, { date: next });
+      if (j.items) fresh.items = j.items.map(x => ({ text: x.text }));
+      LF.Store.put('jobs', fresh);
       LF.haptic();
       LF.toast((outcome === 'done' ? 'Done: ' : 'Not done: ') + j.title + '. Next ' + D.fmt(next));
       return;
@@ -159,7 +161,8 @@ LF.Jobs = (function () {
   function row(j, today, bare) {
     const ppl = peopleOf(j);
     const late = j.date && j.date < today;
-    const sub = [j.gift ? giftWhen(j) : j.date ? whenText(j, today) + (j.list && !bare ? ' \u00b7 ' + j.list : '') : bare ? '' : whenText(j, today), j.gift ? '' : ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
+    const todo = j.items && j.items.length ? j.items.filter(x => x.done).length + '/' + j.items.length + ' done' : '';
+    const sub = [j.gift ? giftWhen(j) : j.date ? whenText(j, today) + (j.list && !bare ? ' \u00b7 ' + j.list : '') : bare ? '' : whenText(j, today), todo, j.gift ? '' : ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
     return h('div', { class: 'job-row' + (late ? ' late' : '') + (j.gift ? ' gift-job' : '') },
       h('button', { class: 'job-tick', 'aria-label': 'Done: ' + j.title, title: 'Done', onclick: () => finish(j, 'done') }, LF.iconEl('check', 16)),
       h('button', { class: 'job-text', onclick: () => edit(j) },
@@ -244,7 +247,8 @@ LF.Jobs = (function () {
       repeat: LF.select(rec.repeat || '', REPEATS),
       list: LF.input(rec.list || '', { placeholder: 'None', autocapitalize: 'sentences' }),
       people: LF.People.picker(rec.contactIds || [], false, null, { open: id => { sheet.close('dismiss'); location.hash = '#/people/' + id; } }),
-      notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Details' })
+      notes: h('textarea', { rows: 3, text: rec.notes || '', placeholder: 'Details' }),
+      items: checklist(rec.items || [])
     };
     const collect = () => {
       rec.title = f.title.value.trim();
@@ -254,6 +258,8 @@ LF.Jobs = (function () {
       rec.list = f.list.value.trim();
       rec.contactIds = f.people.lfValue();
       rec.notes = f.notes.value.trim();
+      rec.items = f.items.lfValue();
+      if (!rec.items.length) delete rec.items;
       for (const k of ['date', 'repeat', 'repeatDay', 'list', 'notes']) if (!rec[k]) delete rec[k];
       if (!rec.contactIds.length) delete rec.contactIds;
       return rec;
@@ -288,6 +294,7 @@ LF.Jobs = (function () {
       LF.field('List', h('div', {}, f.list, listChips), 'Shows the job in this list under Lists, with or without a date'),
       LF.field('With', f.people),
       LF.field('Notes', f.notes),
+      LF.field('To do', f.items),
       isNew ? null : h('div', { class: 'job-finish' },
         h('button', { type: 'button', class: 'pill-btn', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Done'),
         h('button', { type: 'button', class: 'pill-btn ghost', onclick: () => { if (read()) { finish(rec, 'dropped'); sheet.close(); } } }, LF.iconEl('close', 16), 'Not done')),
@@ -296,6 +303,25 @@ LF.Jobs = (function () {
       } }));
     const sheet = LF.sheet.open({ title: isNew ? 'New job' : 'Job', body, doneLabel: 'Save', done: () => { if (!read()) return false; LF.Store.put('jobs', rec); },
       draft: { key, read: collect, restored: !!draft, discard: () => edit(j, preset) } });
+  }
+
+  // A job's to do items: tick, delete, drag to reorder, and type to add.
+  function checklist(start) {
+    let items = start.map(x => Object.assign({}, x));
+    const box = h('div', { class: 'todo-items' });
+    const add = LF.input('', { placeholder: 'Add an item', autocapitalize: 'sentences', enterkeyhint: 'done', 'aria-label': 'Add an item' });
+    const draw = () => box.replaceChildren(...items.map((x, i) => h('div', { class: 'todo-item' + (x.done ? ' done' : '') },
+      h('button', { type: 'button', class: 'job-tick' + (x.done ? ' on' : ''), 'aria-label': (x.done ? 'Not done: ' : 'Done: ') + x.text, onclick: () => { x.done = !x.done; if (!x.done) delete x.done; draw(); } }, LF.iconEl('check', 14)),
+      h('span', { class: 'todo-text', text: x.text }),
+      h('button', { type: 'button', class: 'icon-btn small', html: LF.icon('close', 14), 'aria-label': 'Delete ' + x.text, onclick: () => { items.splice(i, 1); draw(); } }))));
+    LF.sortable(box, { item: '.todo-item', drop: (a, b) => { items.splice(b, 0, items.splice(a, 1)[0]); draw(); } });
+    const push = () => { const t = add.value.trim(); if (!t) return; items.push({ text: t }); add.value = ''; draw(); };
+    add.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); push(); } });
+    add.addEventListener('blur', push);
+    draw();
+    const wrap = h('div', { class: 'todo' }, box, add);
+    wrap.lfValue = () => { push(); return items.map(x => x.done ? { text: x.text, done: true } : { text: x.text }); };
+    return wrap;
   }
 
   // Asks for a list's name, then adds its first job.

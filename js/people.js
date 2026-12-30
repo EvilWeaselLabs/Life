@@ -325,6 +325,7 @@ LF.People = (function () {
       info.children.length ? info : null,
       LF.Jobs.section(c),
       LF.Gifts.section(c),
+      c.me ? LF.Gifts.receivedSection(c) : null,
       ahead.length ? h('section', { class: 'block' }, h('h3', { text: 'Coming up together' }), evList(ahead)) : null,
       past.length ? h('section', { class: 'block' }, h('h3', { text: 'Last time' }), evList(past)) : null,
       c.notes ? h('section', { class: 'block' }, h('h3', { text: 'Notes' }), h('div', { class: 'card notes', text: c.notes })) : null].filter(Boolean));

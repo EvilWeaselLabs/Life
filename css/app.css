@@ -764,3 +764,15 @@ a.info-line .info-value { color: var(--accent); }
 .cal-filter.on { color: var(--accent); }
 .sheet-cals .cal-toggle { padding: 12px 4px; font-size: 16px; }
 @media (max-width: 899px) { .cal-filter { display: inline-flex; } }
+.todo-items { display: grid; }
+.todo-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.todo-item .todo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.todo-item.done .todo-text { color: var(--muted); text-decoration: line-through; }
+.todo-item .job-tick { width: 24px; height: 24px; }
+.job-tick.on { background: #68d391; color: var(--bg); }
+.todo > input { margin-top: 8px; }
+.received-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.received-row:last-child { border-bottom: 0; }
+.received-row > svg { color: var(--muted); flex: none; }
+.received-text { flex: 1; min-width: 0; display: grid; }
+.received-pair { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }

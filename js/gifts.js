@@ -132,6 +132,57 @@ LF.Gifts = (function () {
       given.length ? h('div', { class: 'given-history gift-list' }, given.map(g => row(g, false, c.id))) : null);
   }
 
+  // Gifts you were given, kept on your own contact, newest year first.
+  function receivedSection(me) {
+    const list = (me.received || []).slice().sort((a, b) => (+b.year || 0) - (+a.year || 0));
+    return h('section', { class: 'block' },
+      h('div', { class: 'block-head' }, h('h3', { text: 'Gifts received' }), h('button', { class: 'text-btn', text: 'Add', onclick: () => editReceived(me, null) })),
+      h('div', { class: 'card' }, list.length ? list.map(g => {
+        const from = (g.from || []).map(id => LF.Store.get('contacts', id)).filter(Boolean);
+        const meta = [from.length ? 'from ' + names(from.map(LF.People.shortName)) : '', [g.occasion, g.year].filter(Boolean).join(' ')].filter(Boolean).join(' \u00b7 ');
+        return h('button', { class: 'received-row', onclick: () => editReceived(me, g) },
+          LF.iconEl('gift', 16),
+          h('span', { class: 'received-text' }, h('span', { class: 'person-name', text: g.title }), meta ? h('span', { class: 'person-sub', text: meta }) : null),
+          from.length ? h('span', { class: 'avatar-stack' }, from.slice(0, 3).map(c => LF.avatar(c, 24))) : null);
+      }) : h('p', { class: 'muted small pad-s', text: 'Note down what people gave you, and who from.' })));
+  }
+
+  function editReceived(me, g) {
+    const rec = g ? Object.assign({}, g) : { id: LF.uid(), year: String(new Date().getFullYear()) };
+    const f = {
+      title: LF.input(rec.title || '', { placeholder: 'What was it?', autofocus: !g, autocapitalize: 'sentences' }),
+      from: LF.People.picker(rec.from || [], false),
+      occasion: LF.select(rec.occasion || '', [['', 'None']].concat(OCCASIONS.map(o => [o, o]))),
+      year: LF.input(rec.year || '', { inputmode: 'numeric', maxlength: 4, placeholder: 'Year' }),
+      notes: h('textarea', { rows: 2, text: rec.notes || '', placeholder: 'Such as a thank you sent' })
+    };
+    const save = list => { const c = LF.Store.get('contacts', me.id); LF.Store.put('contacts', Object.assign({}, c, { received: list })); };
+    const others = () => (LF.Store.get('contacts', me.id).received || []).filter(x => x.id !== rec.id);
+    const sheet = LF.sheet.open({
+      title: g ? 'Gift received' : 'New gift received', doneLabel: 'Save',
+      body: h('form', { class: 'form', onsubmit: e => e.preventDefault() },
+        LF.field('Gift', f.title),
+        LF.field('From', f.from),
+        h('div', { class: 'received-pair' }, LF.field('Occasion', f.occasion), LF.field('Year', f.year)),
+        LF.field('Notes', f.notes),
+        g ? h('button', { type: 'button', class: 'danger-btn', text: 'Delete', onclick: () => { LF.undoable('Deleted ' + g.title, () => save(others())); sheet.close(); } }) : null),
+      done: () => {
+        rec.title = f.title.value.trim();
+        if (!rec.title) { LF.toastError('Say what the gift was'); return false; }
+        rec.from = f.from.lfValue();
+        rec.occasion = f.occasion.value;
+        rec.year = f.year.value.trim();
+        rec.notes = f.notes.value.trim();
+        for (const k of ['occasion', 'year', 'notes']) if (!rec[k]) delete rec[k];
+        if (!rec.from.length) delete rec.from;
+        const list = others();
+        const at = (LF.Store.get('contacts', me.id).received || []).findIndex(x => x.id === rec.id);
+        list.splice(at < 0 ? list.length : at, 0, rec);
+        save(list);
+      }
+    });
+  }
+
   // One gift; showPerson puts the names first, and forId names the others it is shared with.
   function row(g, showPerson, forId) {
     const people = peopleOf(g);
@@ -288,5 +339,5 @@ LF.Gifts = (function () {
           : h('p', { class: 'muted pad-s', text: 'Nothing logged for ' + year + '.' }))));
   }
 
-  return { render, section, edit, occasions, stateChip, forContact, forEvent, row, occTarget, occIcon, who, ids, peopleOf, OCCASIONS };
+  return { render, section, receivedSection, edit, occasions, stateChip, forContact, forEvent, row, occTarget, occIcon, who, ids, peopleOf, OCCASIONS };
 })();
