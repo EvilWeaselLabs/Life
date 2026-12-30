@@ -432,8 +432,10 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .job-mark.done { background: #68d391; }
 .job-mark.dropped { background: var(--faint); }
 .job-row.finished .person-name { color: var(--muted); }
-.job-finish { display: flex; gap: 10px; margin: 6px 0 4px; }
-.job-finish .pill-btn { display: inline-flex; align-items: center; gap: 6px; }
+.job-finish { display: flex; gap: 8px; margin: 0 0 6px; flex-wrap: wrap; }
+.job-finish .job-done { background: #68d391; color: #10241a; }
+.job-finish .job-delete { color: #ff7a6b; margin-left: auto; }
+.job-finish .pill-btn { display: inline-flex; align-items: center; gap: 5px; padding: 9px 13px; }
 .block-tools { display: inline-flex; align-items: center; gap: 10px; }
 .block-head .block-tools .text-btn { margin: -8px 0; }
 .job-list + .job-list { border-top: 1px solid var(--line); }

@@ -288,19 +288,19 @@ LF.Jobs = (function () {
     dateField.append(hint);
     showHint();
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
+      isNew ? null : h('div', { class: 'job-finish' },
+        h('button', { type: 'button', class: 'pill-btn job-done', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Job done'),
+        h('button', { type: 'button', class: 'pill-btn ghost', onclick: () => { if (read()) { finish(rec, 'dropped'); sheet.close(); } } }, LF.iconEl('close', 16), 'Not done'),
+        h('button', { type: 'button', class: 'pill-btn ghost job-delete', 'aria-label': 'Delete job', title: 'Delete job', onclick: async () => {
+          if (await LF.confirm('Delete "' + j.title + '"' + (j.repeat ? ', every time it repeats' : '') + '? It will not go into the history.', 'Delete', true)) { LF.undoable('Deleted ' + j.title, () => LF.Store.remove('jobs', j.id)); sheet.close(); }
+        } }, LF.iconEl('trash', 16), 'Delete')),
       LF.field('Job', f.title),
       dateField,
       repeatField,
       LF.field('List', h('div', {}, f.list, listChips), 'Shows the job in this list under Lists, with or without a date'),
       LF.field('With', f.people),
       LF.field('Notes', f.notes),
-      h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'To do' }), f.items),
-      isNew ? null : h('div', { class: 'job-finish' },
-        h('button', { type: 'button', class: 'pill-btn', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Done'),
-        h('button', { type: 'button', class: 'pill-btn ghost', onclick: () => { if (read()) { finish(rec, 'dropped'); sheet.close(); } } }, LF.iconEl('close', 16), 'Not done')),
-      isNew ? null : h('button', { type: 'button', class: 'danger-btn', text: 'Delete job', onclick: async () => {
-        if (await LF.confirm('Delete "' + j.title + '"' + (j.repeat ? ', every time it repeats' : '') + '? It will not go into the history.', 'Delete', true)) { LF.undoable('Deleted ' + j.title, () => LF.Store.remove('jobs', j.id)); sheet.close(); }
-      } }));
+      h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'To do' }), f.items));
     const sheet = LF.sheet.open({ title: isNew ? 'New job' : 'Job', body, doneLabel: 'Save', done: () => { if (!read()) return false; LF.Store.put('jobs', rec); },
       draft: { key, read: collect, restored: !!draft, discard: () => edit(j, preset) } });
   }
