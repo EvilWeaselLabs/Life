@@ -180,9 +180,12 @@ LF.Occ = (function () {
     if (ta !== tb) return ta < tb ? -1 : 1;
     const ra = rank(a), rb = rank(b);
     if (ra !== rb) return ra - rb;
+    if (a.kind === 'job') return jobPlace(a.job) - jobPlace(b.job) || (a.job.date || '').localeCompare(b.job.date || '') || (a.job.created || 0) - (b.job.created || 0);
     return a.title.localeCompare(b.title);
   }
-  function rank(o) { return { holiday: 0, birthday: 1, date: 2, event: 3 }[o.kind]; }
+  function rank(o) { return { holiday: 0, birthday: 1, date: 2, event: 3, job: 4 }[o.kind]; }
+  // Jobs follow their order on the day, unplaced ones after, and gift jobs last.
+  function jobPlace(j) { return j.gift ? 2e15 : j.dayOrder != null ? j.dayOrder : 1e15; }
 
   function span(ev) { return ev.end && ev.end > ev.start ? D.diff(ev.start, ev.end) : 0; }
 
