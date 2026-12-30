@@ -416,12 +416,35 @@ LF.People = (function () {
   }
 
   // Day, month and optional year; reads back as 'YYYY-MM-DD' or '--MM-DD'.
-  function dateInput(value) {
+  // A day, month and optional year; withAge adds an Age box kept in step with the year.
+  function dateInput(value, withAge) {
     const known = value && !value.startsWith('--');
     const dSel = LF.select(value ? String(+value.slice(-2)) : '', [['', 'Day']].concat(Array.from({ length: 31 }, (_, i) => [String(i + 1), String(i + 1)])), { 'aria-label': 'Day' });
     const mSel = LF.select(value ? String(+value.slice(-5, -3)) : '', [['', 'Month']].concat(D.MONTHS.map((m, i) => [String(i + 1), m])), { 'aria-label': 'Month' });
     const yIn = LF.input(known ? value.slice(0, 4) : '', { inputmode: 'numeric', placeholder: 'Year', maxlength: 4, 'aria-label': 'Year (optional)' });
     const box = h('div', { class: 'date-input' }, dSel, mSel, yIn);
+    if (withAge) {
+      const ageIn = LF.input('', { inputmode: 'numeric', placeholder: 'Age', maxlength: 3, 'aria-label': 'Age' });
+      // Whether this year's birthday has come yet, by today.
+      const had = () => { const t = D.today(); return D.pad(+mSel.value) + '-' + D.pad(+dSel.value) <= t.slice(5); };
+      const fromYear = () => {
+        const y = yIn.value.trim();
+        if (!/^\d{4}$/.test(y) || !dSel.value || !mSel.value) return;
+        const age = +D.today().slice(0, 4) - y - (had() ? 0 : 1);
+        ageIn.value = age >= 0 ? String(age) : '';
+      };
+      const fromAge = () => {
+        const a = ageIn.value.trim();
+        if (!/^\d{1,3}$/.test(a) || !dSel.value || !mSel.value) return;
+        yIn.value = String(+D.today().slice(0, 4) - a - (had() ? 0 : 1));
+      };
+      yIn.addEventListener('input', fromYear);
+      ageIn.addEventListener('input', fromAge);
+      dSel.addEventListener('change', () => yIn.value ? fromYear() : fromAge());
+      mSel.addEventListener('change', () => yIn.value ? fromYear() : fromAge());
+      box.append(h('label', { class: 'age-line' }, h('span', { text: 'Age' }), ageIn));
+      fromYear();
+    }
     box.lfValue = () => {
       const d = +dSel.value, m = +mSel.value, y = yIn.value.trim();
       if (!d || !m) return '';
@@ -480,7 +503,7 @@ LF.People = (function () {
       nickname: LF.input(rec.nickname, { placeholder: 'Nickname' }),
       company: LF.input(rec.company, { placeholder: 'Company' }),
       title: LF.input(rec.title, { placeholder: 'Job title' }),
-      birthday: dateInput(rec.birthday || ''),
+      birthday: dateInput(rec.birthday || '', true),
       tags: tagInput(rec.tags || []),
       howMet: LF.input(rec.howMet, { placeholder: 'Where or how you met' }),
       notes: h('textarea', { rows: 4, text: rec.notes || '', placeholder: 'Anything worth remembering: sizes, likes, kids\u2019 names' }),
@@ -499,7 +522,7 @@ LF.People = (function () {
       photoInput, avatarBox,
       h('div', { class: 'group' }, f.first, f.middle, f.last, f.nickname),
       h('div', { class: 'group' }, f.company, f.title),
-      LF.field('Birthday', f.birthday, 'The year is optional'),
+      LF.field('Birthday', f.birthday, 'The year is optional; give an age instead to work it out'),
       h('div', { class: 'group' }, lists.phones, lists.emails, lists.addresses),
       LF.field('Tags', f.tags, 'Type to find a tag or make a new one'),
       h('label', { class: 'switch-line' }, f.gifts, h('span', null, h('b', { text: 'Gift reminders' }), h('span', { class: 'field-hint', text: 'Remind me before their birthday' + (LF.settings().christmasGifts ? ' and Christmas' : '') }))),

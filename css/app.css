@@ -685,6 +685,10 @@ a.info-line .info-value { color: var(--accent); }
 .date-input { display: flex; gap: 6px; }
 .date-input select:nth-child(1) { width: 84px; flex: none; }
 .date-input input { width: 84px; flex: none; }
+.date-input { flex-wrap: wrap; }
+.date-input select:nth-child(2) { flex: 1 1 0; min-width: 0; width: auto; }
+.age-line { flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
+.age-line input { width: 64px; }
 .relation-input { display: flex; flex-direction: column; gap: 6px; }
 .picker { display: flex; flex-direction: column; gap: 6px; }
 .picker .chips { margin: 0; }
