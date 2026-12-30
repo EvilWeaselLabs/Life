@@ -203,11 +203,13 @@ LF.Jobs = (function () {
       const shown = openLists.has(name);
       return h('div', { class: 'job-list' + (shown ? ' open' : '') },
         h('button', { class: 'job-list-head', 'aria-expanded': String(shown), onclick: () => { shown ? openLists.delete(name) : openLists.add(name); render(main); } },
-          LF.iconEl('next', 16, 'job-list-arrow'), h('span', { class: 'grow', text: name }), h('span', { class: 'muted', text: String(items.length) })),
+          LF.iconEl('next', 16, 'job-list-arrow'), h('span', { class: 'grow', text: name }),
+          listPeople(name).length ? h('span', { class: 'avatar-stack' }, listPeople(name).slice(0, 3).map(id => LF.avatar(LF.Store.get('contacts', id), 22))) : null,
+          h('span', { class: 'muted', text: String(items.length) })),
         shown ? LF.spread(LF.sortable(h('div', { class: 'job-list-body' }, items.map(j => row(j, today, true)),
           h('div', { class: 'job-list-tools' },
             h('button', { class: 'text-btn', onclick: () => edit(null, { list: name }) }, LF.iconEl('plus', 16), 'Add'),
-            h('button', { class: 'text-btn', text: 'Rename', onclick: () => renameList(name) }))), { item: '.job-row', drop: (a, b) => moveJob(items, a, b) }), { item: '.job-row', add: n => edit(null, { list: name, order: orderAt(items, n) }) }) : null);
+            h('button', { class: 'text-btn', text: 'Edit list', onclick: () => renameList(name) }))), { item: '.job-row', drop: (a, b) => moveJob(items, a, b) }), { item: '.job-row', add: n => edit(null, { list: name, order: orderAt(items, n) }) }) : null);
     };
     const folders = lists().map(folder).filter(Boolean);
     main.replaceChildren(h('div', { class: 'page' },
@@ -240,6 +242,8 @@ LF.Jobs = (function () {
     const key = 'jobs:' + (j ? j.id : 'new');
     const draft = LF.drafts.get(key);
     const rec = draft || (j ? Object.assign({}, j) : Object.assign({ date: preset && 'list' in preset ? '' : D.today() }, preset || {}));
+    if (!j && !draft && rec.list && !rec.contactIds) { const ppl = listPeople(rec.list); if (ppl.length) rec.contactIds = ppl; }
+    const listWas = j ? j.list || '' : '';
     const names = lists();
     const f = {
       title: LF.input(rec.title, { placeholder: 'What needs doing?', autofocus: true }),
@@ -267,6 +271,10 @@ LF.Jobs = (function () {
     const read = () => {
       collect();
       if (!rec.title) { LF.toastError('Say what needs doing'); return false; }
+      if (rec.list && rec.list !== listWas) {
+        const ids = [...new Set((rec.contactIds || []).concat(listPeople(rec.list)))];
+        if (ids.length) rec.contactIds = ids;
+      }
       return true;
     };
     const hint = h('span', { class: 'field-hint' });
@@ -342,24 +350,39 @@ LF.Jobs = (function () {
     return wrap;
   }
 
+  // The people a list puts on its new jobs, kept in the settings by list name.
+  const listPeople = name => ((LF.settings().jobListPeople || {})[name] || []).filter(id => LF.Store.get('contacts', id));
+  function setListPeople(name, ids, old) {
+    const all = Object.assign({}, LF.settings().jobListPeople);
+    if (old) delete all[old];
+    if (name && ids.length) all[name] = ids; else if (name) delete all[name];
+    LF.Store.setSetting('jobListPeople', all);
+  }
+
   // Asks for a list's name, then adds its first job.
   function newList() {
     const name = LF.input('', { placeholder: 'e.g. Ideas', autofocus: true, autocapitalize: 'sentences' });
+    const people = LF.People.picker([], false);
     const go = () => {
       const n = name.value.trim();
       if (!n) { LF.toastError('Give the list a name'); return false; }
+      setListPeople(n, people.lfValue());
       openLists.add(n);
       setTimeout(() => edit(null, { list: n }), 250);
     };
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (go() !== false) s.close(); } });
-    const s = LF.sheet.open({ title: 'New list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() }, LF.field('Name', name, 'Add its first job next; the list stays while it has jobs')), doneLabel: 'Next', done: go });
+    const s = LF.sheet.open({ title: 'New list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() },
+      LF.field('Name', name, 'Add its first job next; the list stays while it has jobs'),
+      LF.field('People', people, 'Added to each new job in this list')), doneLabel: 'Next', done: go });
   }
 
-  // Renames a list on all its jobs; an empty name takes them out of it.
+  // Renames a list on all its jobs, and sets its people; an empty name takes them out of it.
   function renameList(old) {
-    const name = LF.input(old, { autofocus: true, autocapitalize: 'sentences' });
+    const name = LF.input(old, { autocapitalize: 'sentences' });
+    const people = LF.People.picker(listPeople(old), false);
     const go = () => {
       const n = name.value.trim();
+      setListPeople(n, people.lfValue(), old);
       if (n === old) return;
       for (const j of LF.Store.all('jobs')) {
         if (j.list !== old) continue;
@@ -374,7 +397,9 @@ LF.Jobs = (function () {
       LF.toast(n ? 'Renamed to ' + n : 'List removed');
     };
     name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); s.close(); } });
-    const s = LF.sheet.open({ title: 'Rename list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() }, LF.field('Name', name, 'Leave empty to take its jobs out of the list')), doneLabel: 'Save', done: go });
+    const s = LF.sheet.open({ title: 'Edit list', body: h('form', { class: 'form', onsubmit: e => e.preventDefault() },
+      LF.field('Name', name, 'Leave empty to take its jobs out of the list'),
+      LF.field('People', people, 'Added to each new job in this list, and to a job moved into it')), doneLabel: 'Save', done: go });
   }
 
   // A person's open jobs, for their page.
