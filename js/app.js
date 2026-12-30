@@ -17,6 +17,8 @@ LF.App = (function () {
   async function start() {
     try { await LF.Store.load(); }
     catch (err) { console.error(err); LF.toastError('Could not open storage on this device: ' + err.message, 8000); }
+    // Saved wider family links that are now worked out are removed, once per start.
+    setTimeout(() => LF.undoable('Removed saved family links Life now works out', LF.Connections.tidy), 1500);
     applyTheme();
     matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
     buildShell();

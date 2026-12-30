@@ -759,3 +759,4 @@ a.info-line .info-value { color: var(--accent); }
 .conn-custom input { flex: 1; min-width: 0; }
 .switch-line .mini-select { flex: none; width: auto; max-width: none; margin-left: auto; }
 .conn-missing { justify-self: start; }
+.info-line.worked { opacity: 0.6; }

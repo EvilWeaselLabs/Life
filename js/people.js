@@ -288,6 +288,13 @@ LF.People = (function () {
     const rank = l => ['partner', 'parent', 'sibling', 'child'].indexOf(LF.Connections.kind(l)) + 1 || 5;
     conns.sort((a, b) => rank(a.label) - rank(b.label) || a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
     for (const x of conns) line('people', x.label, x.value, x.href);
+    // Wider family worked out from parents and siblings, in grey.
+    const order = ['Sibling of', 'Grandparent of', 'Grandchild of', 'Uncle or auntie of', 'Nephew or niece of', 'Cousin'];
+    for (const x of LF.Connections.workedOut(c).sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label) || name(a.other).localeCompare(name(b.other)))) {
+      line('people', x.label, name(x.other), '#/people/' + x.other.id);
+      info.lastChild.classList.add('worked');
+      info.lastChild.title = 'Worked out from parents and siblings';
+    }
     if ((c.relations || []).length || LF.Connections.incoming(c).length) line('network', 'Connections', 'See the diagram', '#/connections/' + c.id);
     if (c.howMet) line('star', 'How we met', c.howMet);
 

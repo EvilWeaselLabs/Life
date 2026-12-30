@@ -457,6 +457,59 @@ LF.Connections = (function () {
     return out;
   }
 
+  // Parents and siblings from the saved family links; siblings include anyone sharing a parent.
+  function family() {
+    const P = new Map(), S = new Map(), K = new Map();
+    const of = (m, a) => { if (!m.has(a)) m.set(a, new Set()); return m.get(a); };
+    const ids = new Set(LF.Store.all('contacts').map(c => c.id));
+    for (const c of LF.Store.all('contacts')) for (const r of c.relations || []) {
+      const o = r.contactId;
+      if (!o || !ids.has(o) || o === c.id) continue;
+      const k = kind(r.label);
+      if (k === 'child') { of(P, o).add(c.id); of(K, c.id).add(o); }
+      else if (k === 'parent') { of(P, c.id).add(o); of(K, o).add(c.id); }
+      else if (k === 'sibling') { of(S, c.id).add(o); of(S, o).add(c.id); }
+    }
+    const parents = id => [...(P.get(id) || [])];
+    const kids = id => [...(K.get(id) || [])];
+    const sibs = id => [...new Set([...(S.get(id) || []), ...parents(id).flatMap(kids)])].filter(x => x !== id);
+    return { parents, kids, sibs };
+  }
+
+  // Wider family that follows from parents and siblings: other id to generations below id (0 for cousins), or 's' for a sibling by a shared parent.
+  function wider(id, f = family()) {
+    const out = new Map();
+    const put = (x, g) => { if (x !== id && !out.has(x)) out.set(x, g); };
+    for (const p of f.parents(id)) for (const s of f.kids(p)) put(s, 's');
+    for (const p of f.parents(id)) for (const g of f.parents(p)) put(g, -2);
+    for (const k of f.kids(id)) for (const g of f.kids(k)) put(g, 2);
+    for (const p of f.parents(id)) for (const u of f.sibs(p)) { put(u, -1); for (const c of f.kids(u)) put(c, 0); }
+    for (const s of f.sibs(id)) for (const n of f.kids(s)) put(n, 1);
+    for (const x of [id, ...f.parents(id), ...f.kids(id), ...f.sibs(id)]) if (out.get(x) !== 's') out.delete(x);
+    out.delete(id);
+    return out;
+  }
+
+  const WORKED = { 's': 'Sibling of', 2: 'Grandparent of', '-2': 'Grandchild of', 1: 'Uncle or auntie of', '-1': 'Nephew or niece of', 0: 'Cousin' };
+
+  // Family worked out for a person and not saved, as { other, label } with the label from their side.
+  function workedOut(c) {
+    const linked = new Set((c.relations || []).map(r => r.contactId).concat(incoming(c).map(x => x.other.id)));
+    return [...wider(c.id)].filter(([x]) => !linked.has(x) && LF.Store.get('contacts', x)).map(([x, g]) => ({ other: LF.Store.get('contacts', x), label: WORKED[g] }));
+  }
+
+  // Removes saved wider family links that are worked out the same way from parents and siblings; returns how many.
+  function tidy() {
+    const f = family();
+    let n = 0;
+    for (const c of LF.Store.all('contacts')) {
+      const w = wider(c.id, f);
+      const keep = (c.relations || []).filter(r => !(r.contactId && gen(r.label) != null && w.get(r.contactId) === gen(r.label)));
+      if (keep.length !== (c.relations || []).length) { n += (c.relations || []).length - keep.length; LF.Store.put('contacts', Object.assign({}, c, { relations: keep })); }
+    }
+    return n;
+  }
+
   // Wider family labels and how each reads the other way round.
   const BUILT = {
     'Grandparent of': 'Grandchild of', 'Grandchild of': 'Grandparent of', 'Cousin': 'Cousin',
@@ -509,7 +562,7 @@ LF.Connections = (function () {
   function implied(override) {
     const people = LF.Store.all('contacts').filter(c => !override || c.id !== override.id).concat(override && override.relations ? [override] : []);
     const ids = new Set(LF.Store.all('contacts').map(c => c.id));
-    const P = new Map(), S = new Map(), Q = new Map(), G = new Map(), U = new Map(), C = new Map();
+    const P = new Map(), S = new Map(), Q = new Map();
     const of = (m, a) => { if (!m.has(a)) m.set(a, new Set()); return m.get(a); };
     const pk = (a, b) => a < b ? a + '|' + b : b + '|' + a;
     const pairs = new Set();
@@ -522,12 +575,6 @@ LF.Connections = (function () {
       else if (k === 'parent') of(P, c.id).add(o);
       else if (k === 'sibling') { of(S, c.id).add(o); of(S, o).add(c.id); }
       else if (k === 'partner') { of(Q, c.id).add(o); of(Q, o).add(c.id); }
-      else {
-        const g = gen(r.label);
-        if (g === 2) of(G, o).add(c.id); else if (g === -2) of(G, c.id).add(o);
-        else if (g === 1) of(U, o).add(c.id); else if (g === -1) of(U, c.id).add(o);
-        else if (g === 0) { of(C, c.id).add(o); of(C, o).add(c.id); }
-      }
     }
     const out = [];
     const name = id => LF.People.name(LF.Store.get('contacts', id));
@@ -554,32 +601,6 @@ LF.Connections = (function () {
       for (const ks of kids.values()) { const a = [...ks]; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (sibling(a[i], a[j])) more = true; }
       for (const [x, ss] of [...S]) for (const y of [...ss]) for (const z of [...(S.get(y) || [])]) if (z !== x && sibling(x, z)) more = true;
       for (const [x, ss] of [...S]) for (const y of [...ss]) for (const p of [...(P.get(x) || [])]) if (p !== y && parent(y, p)) more = true;
-    }
-    // The wider family: a parent's parent, a parent's sibling and that sibling's children, shared with siblings.
-    const link = (m, a, b, both) => {
-      if (a === b || pairs.has(pk(a, b))) return false;
-      pairs.add(pk(a, b));
-      of(m, a).add(b);
-      if (both) of(m, b).add(a);
-      return true;
-    };
-    const grand = (c, g) => { if (link(G, c, g)) out.push({ owner: g, label: 'Grandparent of', other: c, text: name(g) + ' is ' + name(c) + '\u2019s grandparent' }); };
-    const uncle = (c, u) => { if (link(U, c, u)) out.push({ owner: u, label: 'Uncle or auntie of', other: c, choices: ['Uncle of', 'Auntie of', 'Uncle or auntie of'], text: name(u) + ' is ' + name(c) + '\u2019s' }); };
-    const cousin = (a, b) => { if (link(C, a, b, true)) out.push({ owner: a, label: 'Cousin', other: b, text: name(a) + ' and ' + name(b) + ' are cousins' }); };
-    for (let pass = 0, n = -1; n !== out.length && pass < 20; pass++) {
-      n = out.length;
-      const kids = new Map();
-      for (const [child, ps] of P) for (const p of ps) of(kids, p).add(child);
-      for (const [c, ps] of [...P]) for (const p of ps) {
-        for (const g of [...(P.get(p) || [])]) grand(c, g);
-        for (const u of [...(S.get(p) || [])]) uncle(c, u);
-      }
-      for (const [c, gs] of [...G]) for (const g of [...gs]) for (const x of [...(S.get(c) || [])]) grand(x, g);
-      for (const [c, us] of [...U]) for (const u of [...us]) {
-        for (const x of [...(S.get(c) || [])]) uncle(x, u);
-        for (const k of [...(kids.get(u) || [])]) cousin(c, k);
-      }
-      for (const [c, cs] of [...C]) for (const k of [...cs]) for (const x of [...(S.get(c) || [])]) cousin(x, k);
     }
     return out;
   }
@@ -608,19 +629,18 @@ LF.Connections = (function () {
   function offer(list, why) {
     if (!list.length) return;
     const boxes = list.map(() => h('input', { type: 'checkbox', checked: true }));
-    const picks = list.map(s => s.choices ? LF.select(s.label, s.choices.map(c => [c, c.replace(/ of$/, '').toLowerCase()]), { class: 'mini-select', 'aria-label': 'Which' }) : null);
     LF.sheet.open({
       title: 'Also link?', cancel: 'Skip', doneLabel: 'Add',
       body: h('div', { class: 'form' },
         h('p', { class: 'muted', text: why + ' Untick any that are not right, such as a half-sibling or a step-parent.' }),
-        list.map((s, i) => h('label', { class: 'switch-line' }, boxes[i], h('b', { text: s.text }), picks[i]))),
+        list.map((s, i) => h('label', { class: 'switch-line' }, boxes[i], h('b', { text: s.text })))),
       done: () => {
         let n = 0;
         list.forEach((s, i) => {
           if (!boxes[i].checked) return;
           const o = LF.Store.get('contacts', s.owner);
           if (!o) return;
-          LF.Store.put('contacts', Object.assign({}, o, { relations: (o.relations || []).concat({ label: picks[i] ? picks[i].value : s.label, contactId: s.other }) }));
+          LF.Store.put('contacts', Object.assign({}, o, { relations: (o.relations || []).concat({ label: s.label, contactId: s.other }) }));
           n++;
         });
         if (n) LF.toast(n === 1 ? 'Added 1 connection' : 'Added ' + n + ' connections');
@@ -628,5 +648,5 @@ LF.Connections = (function () {
     });
   }
 
-  return { render, incoming, suggest, phrase, editLabel, kind, reverse, needsReverse, askReverse };
+  return { render, incoming, suggest, phrase, editLabel, kind, reverse, needsReverse, askReverse, workedOut, tidy };
 })();
