@@ -1,7 +1,7 @@
 'use strict';
 window.LF = window.LF || {};
 
-LF.VERSION = '1.76';
+LF.VERSION = '1.77';
 
 // Small DOM builder: h('div', {class: 'x', onclick: fn}, child, 'text').
 LF.h = function (tag, props, ...kids) {
@@ -25,6 +25,7 @@ LF.h = function (tag, props, ...kids) {
 };
 
 LF.ICONS = {
+  filter: '<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   people: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .8 3.2 2.5 3.5 5.2"/>',

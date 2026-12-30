@@ -760,3 +760,7 @@ a.info-line .info-value { color: var(--accent); }
 .switch-line .mini-select { flex: none; width: auto; max-width: none; margin-left: auto; }
 .conn-missing { justify-self: start; }
 .info-line.worked { opacity: 0.6; }
+.cal-filter { display: none; }
+.cal-filter.on { color: var(--accent); }
+.sheet-cals .cal-toggle { padding: 12px 4px; font-size: 16px; }
+@media (max-width: 899px) { .cal-filter { display: inline-flex; } }

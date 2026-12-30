@@ -64,7 +64,19 @@ LF.Calendar = (function () {
         h('button', { class: 'text-btn', text: 'Today', onclick: () => { agendaBack = 0; go(null, D.today()); } }),
         view === 'agenda' ? null : h('button', { class: 'icon-btn', html: LF.icon('next'), 'aria-label': 'Next', title: 'Next', onclick: () => go(null, step(1)) })),
       seg,
+      h('button', { class: 'icon-btn cal-filter' + (LF.Store.calendars().some(c => c.hidden) ? ' on' : ''), html: LF.icon('filter'), title: 'Calendars', 'aria-label': 'Show or hide calendars', onclick: calendarsSheet }),
       h('button', { class: 'icon-btn', html: LF.icon('plus'), title: 'New event (N)', 'aria-label': 'New event', onclick: () => LF.Events.edit(null, { date: cursor }) }));
+  }
+
+  // Show or hide each calendar, for screens with no sidebar.
+  function calendarsSheet() {
+    LF.sheet.open({
+      title: 'Calendars', cancel: 'Close',
+      body: h('div', { class: 'cal-list sheet-cals' }, LF.Store.calendars().map(c =>
+        h('label', { class: 'cal-toggle', style: '--c:' + c.colour },
+          h('input', { type: 'checkbox', checked: !c.hidden, onchange: e => { c.hidden = !e.target.checked; LF.Store.putCalendar(c); } }),
+          h('span', { class: 'cal-box' }), h('span', { text: c.name }))))
+    });
   }
 
   function weekCols() {
