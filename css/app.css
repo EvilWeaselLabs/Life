@@ -776,3 +776,5 @@ a.info-line .info-value { color: var(--accent); }
 .received-row > svg { color: var(--muted); flex: none; }
 .received-text { flex: 1; min-width: 0; display: grid; }
 .received-pair { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }
+.todo-item .todo-text { cursor: text; }
+.todo-item .todo-edit { flex: 1; min-width: 0; padding: 4px 8px; }

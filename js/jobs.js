@@ -294,7 +294,7 @@ LF.Jobs = (function () {
       LF.field('List', h('div', {}, f.list, listChips), 'Shows the job in this list under Lists, with or without a date'),
       LF.field('With', f.people),
       LF.field('Notes', f.notes),
-      LF.field('To do', f.items),
+      h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'To do' }), f.items),
       isNew ? null : h('div', { class: 'job-finish' },
         h('button', { type: 'button', class: 'pill-btn', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Done'),
         h('button', { type: 'button', class: 'pill-btn ghost', onclick: () => { if (read()) { finish(rec, 'dropped'); sheet.close(); } } }, LF.iconEl('close', 16), 'Not done')),
@@ -312,8 +312,26 @@ LF.Jobs = (function () {
     const add = LF.input('', { placeholder: 'Add an item', autocapitalize: 'sentences', enterkeyhint: 'done', 'aria-label': 'Add an item' });
     const draw = () => box.replaceChildren(...items.map((x, i) => h('div', { class: 'todo-item' + (x.done ? ' done' : '') },
       h('button', { type: 'button', class: 'job-tick' + (x.done ? ' on' : ''), 'aria-label': (x.done ? 'Not done: ' : 'Done: ') + x.text, onclick: () => { x.done = !x.done; if (!x.done) delete x.done; draw(); } }, LF.iconEl('check', 14)),
-      h('span', { class: 'todo-text', text: x.text }),
+      h('span', { class: 'todo-text', text: x.text, role: 'button', tabindex: 0, onclick: e => rename(e.currentTarget, x) }),
       h('button', { type: 'button', class: 'icon-btn small', html: LF.icon('close', 14), 'aria-label': 'Delete ' + x.text, onclick: () => { items.splice(i, 1); draw(); } }))));
+    // Swaps the text for a box to change it; emptying it deletes the item.
+    const rename = (span, x) => {
+      if (box.classList.contains('sorting')) return;
+      const edit = LF.input(x.text, { class: 'todo-edit', autocapitalize: 'sentences', enterkeyhint: 'done', 'aria-label': 'Edit item' });
+      let done = false;
+      const commit = () => {
+        if (done) return;
+        done = true;
+        const t = edit.value.trim();
+        if (t) x.text = t; else items.splice(items.indexOf(x), 1);
+        draw();
+      };
+      edit.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } else if (e.key === 'Escape') { e.stopPropagation(); edit.value = x.text; commit(); } });
+      edit.addEventListener('blur', commit);
+      span.replaceWith(edit);
+      edit.focus();
+      edit.setSelectionRange(edit.value.length, edit.value.length);
+    };
     LF.sortable(box, { item: '.todo-item', drop: (a, b) => { items.splice(b, 0, items.splice(a, 1)[0]); draw(); } });
     const push = () => { const t = add.value.trim(); if (!t) return; items.push({ text: t }); add.value = ''; draw(); };
     add.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); push(); } });
