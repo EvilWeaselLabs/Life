@@ -289,7 +289,7 @@ LF.Jobs = (function () {
     showHint();
     const body = h('form', { class: 'form', onsubmit: e => e.preventDefault() },
       isNew ? null : h('div', { class: 'job-finish' },
-        h('button', { type: 'button', class: 'pill-btn job-done', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Job done'),
+        h('button', { type: 'button', class: 'pill-btn ghost job-done', onclick: () => { if (read()) { finish(rec, 'done'); sheet.close(); } } }, LF.iconEl('check', 16), 'Job done'),
         h('button', { type: 'button', class: 'pill-btn ghost', onclick: () => { if (read()) { finish(rec, 'dropped'); sheet.close(); } } }, LF.iconEl('close', 16), 'Not done'),
         h('button', { type: 'button', class: 'pill-btn ghost job-delete', 'aria-label': 'Delete job', title: 'Delete job', onclick: async () => {
           if (await LF.confirm('Delete "' + j.title + '"' + (j.repeat ? ', every time it repeats' : '') + '? It will not go into the history.', 'Delete', true)) { LF.undoable('Deleted ' + j.title, () => LF.Store.remove('jobs', j.id)); sheet.close(); }

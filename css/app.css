@@ -433,7 +433,9 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .job-mark.dropped { background: var(--faint); }
 .job-row.finished .person-name { color: var(--muted); }
 .job-finish { display: flex; gap: 8px; margin: 0 0 6px; flex-wrap: wrap; }
-.job-finish .job-done { background: #68d391; color: #10241a; }
+.job-finish .job-done svg { color: #68d391; }
+.job-finish .job-done:active { background: #68d391; color: #10241a; }
+.job-finish .job-done:active svg { color: inherit; }
 .job-finish .job-delete { color: #ff7a6b; margin-left: auto; }
 .job-finish .pill-btn { display: inline-flex; align-items: center; gap: 5px; padding: 9px 13px; }
 .block-tools { display: inline-flex; align-items: center; gap: 10px; }
