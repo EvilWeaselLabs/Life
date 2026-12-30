@@ -121,6 +121,7 @@ LF.Connections = (function () {
     const top = Math.min(...lv.values());
     for (const [k, v] of lv) lv.set(k, v - top);
     const parentsOf = id => edges.filter(e => e.parent && e.parent !== id && (e.a === id || e.b === id)).map(e => e.parent);
+    const sib = (x, y) => x !== y && (parentsOf(x).some(q => parentsOf(y).includes(q)) || edges.some(e => (e.a === x && e.b === y || e.a === y && e.b === x) && has(e, 'sibling')));
     const childrenOf = id => edges.filter(e => e.parent === id).map(e => other(e, id));
 
     // Rows of units: partners on the same row stay together.
@@ -182,8 +183,10 @@ LF.Connections = (function () {
         if (e.parent) continue;
         const a = pos.get(e.a), b = pos.get(e.b);
         const shared = parentsOf(e.a).some(p => parentsOf(e.b).includes(p));
-        // A grandparent already linked through a parent in the tree needs no line of its own.
+        // Grandparents, uncles, aunties and cousins already linked through the tree need no line of their own.
         if (e.drop && e.drop.n === 2 && parentsOf(e.drop.lower).some(p => parentsOf(p).includes(other(e, e.drop.lower)))) continue;
+        if (e.drop && e.drop.n === 1 && parentsOf(e.drop.lower).some(p => sib(p, other(e, e.drop.lower)))) continue;
+        if (e.same && parentsOf(e.a).some(p => parentsOf(e.b).some(q => sib(p, q)))) continue;
         const text = e.labels.filter(l => !(shared && kind(l) === 'sibling'));
         if (!text.length) continue;
         const family = has(e, 'partner') || has(e, 'sibling');
@@ -383,7 +386,7 @@ LF.Connections = (function () {
       body: h('div', { class: 'form' },
         current.length ? h('p', { class: 'muted', text: 'Now: ' + nameA + ' is ' + current.join(', ').toLowerCase() + ' ' + nameB + '.' }) : null,
         h('p', { text: nameA + ' is ...' }),
-        h('div', { class: 'conn-choices' }, ['Parent of', 'Child of', 'Partner', 'Sibling', 'Grandparent of', 'Grandchild of', 'Uncle of', 'Auntie of', 'Nephew or niece of', 'Cousin', 'Friend', 'Colleague'].map(opt)),
+        h('div', { class: 'conn-choices' }, ['Parent of', 'Child of', 'Partner', 'Sibling', 'Grandparent of', 'Grandchild of', 'Uncle of', 'Auntie of', 'Nephew of', 'Niece of', 'Cousin', 'Friend', 'Colleague'].map(opt)),
         h('div', { class: 'conn-custom' }, custom, h('button', { type: 'button', class: 'pill-btn', text: 'Save', onclick: () => save(custom.value) })),
         current.length ? h('button', { type: 'button', class: 'danger-btn', text: 'Remove the connection', onclick: () => {
           if (without(A).length !== (A.relations || []).length) LF.Store.put('contacts', Object.assign({}, A, { relations: without(A) }));
@@ -429,6 +432,7 @@ LF.Connections = (function () {
         editing ? h('div', { class: 'conn-edit' },
           h('p', { class: 'muted', text: picked ? 'Now tap who ' + LF.People.shortName(LF.Store.get('contacts', picked)) + ' is connected to, or tap them again to let go.' : 'Tap one person, then another, to connect them or change how they are connected.' }),
           adder(),
+          h('button', { type: 'button', class: 'pill-btn ghost conn-missing', text: 'Find missing links', onclick: findMissing }),
           labelsInUse().length ? h('div', { class: 'conn-labels' }, h('span', { class: 'muted small', text: 'Labels (tap to rename everywhere)' }),
             h('div', { class: 'chips' }, labelsInUse().map(([l, k]) => h('button', { type: 'button', class: 'chip', onclick: () => renameLabel(l) }, l + ' ', h('span', { class: 'muted', text: String(k) }))))) : null) : null),
       shown.length ? h('div', { class: 'conn-groups' }, shown.map(grp => centred(h('div', { class: 'card conn-card' }, diagram(grp, focusId)))))
@@ -457,7 +461,8 @@ LF.Connections = (function () {
   const BUILT = {
     'Grandparent of': 'Grandchild of', 'Grandchild of': 'Grandparent of', 'Cousin': 'Cousin',
     'Uncle of': 'Nephew or niece of', 'Auntie of': 'Nephew or niece of',
-    'Nephew or niece of': 'Uncle or auntie of', 'Uncle or auntie of': 'Nephew or niece of'
+    'Nephew or niece of': 'Uncle or auntie of', 'Uncle or auntie of': 'Nephew or niece of',
+    'Nephew of': 'Uncle or auntie of', 'Niece of': 'Uncle or auntie of'
   };
   // How many generations below the first person the second is, for the wider family labels.
   const GEN = { 'grandparent of': 2, 'grandchild of': -2, 'uncle of': 1, 'auntie of': 1, 'aunt of': 1, 'uncle or auntie of': 1, 'nephew or niece of': -1, 'nephew of': -1, 'niece of': -1, 'cousin': 0, 'cousin of': 0 };
@@ -504,7 +509,7 @@ LF.Connections = (function () {
   function implied(override) {
     const people = LF.Store.all('contacts').filter(c => !override || c.id !== override.id).concat(override && override.relations ? [override] : []);
     const ids = new Set(LF.Store.all('contacts').map(c => c.id));
-    const P = new Map(), S = new Map(), Q = new Map();
+    const P = new Map(), S = new Map(), Q = new Map(), G = new Map(), U = new Map(), C = new Map();
     const of = (m, a) => { if (!m.has(a)) m.set(a, new Set()); return m.get(a); };
     const pk = (a, b) => a < b ? a + '|' + b : b + '|' + a;
     const pairs = new Set();
@@ -517,6 +522,12 @@ LF.Connections = (function () {
       else if (k === 'parent') of(P, c.id).add(o);
       else if (k === 'sibling') { of(S, c.id).add(o); of(S, o).add(c.id); }
       else if (k === 'partner') { of(Q, c.id).add(o); of(Q, o).add(c.id); }
+      else {
+        const g = gen(r.label);
+        if (g === 2) of(G, o).add(c.id); else if (g === -2) of(G, c.id).add(o);
+        else if (g === 1) of(U, o).add(c.id); else if (g === -1) of(U, c.id).add(o);
+        else if (g === 0) { of(C, c.id).add(o); of(C, o).add(c.id); }
+      }
     }
     const out = [];
     const name = id => LF.People.name(LF.Store.get('contacts', id));
@@ -544,6 +555,32 @@ LF.Connections = (function () {
       for (const [x, ss] of [...S]) for (const y of [...ss]) for (const z of [...(S.get(y) || [])]) if (z !== x && sibling(x, z)) more = true;
       for (const [x, ss] of [...S]) for (const y of [...ss]) for (const p of [...(P.get(x) || [])]) if (p !== y && parent(y, p)) more = true;
     }
+    // The wider family: a parent's parent, a parent's sibling and that sibling's children, shared with siblings.
+    const link = (m, a, b, both) => {
+      if (a === b || pairs.has(pk(a, b))) return false;
+      pairs.add(pk(a, b));
+      of(m, a).add(b);
+      if (both) of(m, b).add(a);
+      return true;
+    };
+    const grand = (c, g) => { if (link(G, c, g)) out.push({ owner: g, label: 'Grandparent of', other: c, text: name(g) + ' is ' + name(c) + '\u2019s grandparent' }); };
+    const uncle = (c, u) => { if (link(U, c, u)) out.push({ owner: u, label: 'Uncle or auntie of', other: c, choices: ['Uncle of', 'Auntie of', 'Uncle or auntie of'], text: name(u) + ' is ' + name(c) + '\u2019s' }); };
+    const cousin = (a, b) => { if (link(C, a, b, true)) out.push({ owner: a, label: 'Cousin', other: b, text: name(a) + ' and ' + name(b) + ' are cousins' }); };
+    for (let pass = 0, n = -1; n !== out.length && pass < 20; pass++) {
+      n = out.length;
+      const kids = new Map();
+      for (const [child, ps] of P) for (const p of ps) of(kids, p).add(child);
+      for (const [c, ps] of [...P]) for (const p of ps) {
+        for (const g of [...(P.get(p) || [])]) grand(c, g);
+        for (const u of [...(S.get(p) || [])]) uncle(c, u);
+      }
+      for (const [c, gs] of [...G]) for (const g of [...gs]) for (const x of [...(S.get(c) || [])]) grand(x, g);
+      for (const [c, us] of [...U]) for (const u of [...us]) {
+        for (const x of [...(S.get(c) || [])]) uncle(x, u);
+        for (const k of [...(kids.get(u) || [])]) cousin(c, k);
+      }
+      for (const [c, cs] of [...C]) for (const k of [...cs]) for (const x of [...(S.get(c) || [])]) cousin(x, k);
+    }
     return out;
   }
 
@@ -557,21 +594,33 @@ LF.Connections = (function () {
   // After a save: offers the family links that follow, all ticked, to add in one go.
   // before is the contact as it was, or { id } for a new one.
   function suggest(before) {
-    const list = suggestions(before.relations ? before : { id: before.id, relations: [] });
+    offer(suggestions(before.relations ? before : { id: before.id, relations: [] }), 'These follow from the connection you added.');
+  }
+
+  // Checks everyone for family links that follow but are not saved, and offers them.
+  function findMissing() {
+    const list = implied();
+    if (!list.length) { LF.toast('No missing links found'); return; }
+    offer(list, 'These follow from the connections already saved.');
+  }
+
+  // Offers family links, all ticked, to add in one go.
+  function offer(list, why) {
     if (!list.length) return;
     const boxes = list.map(() => h('input', { type: 'checkbox', checked: true }));
+    const picks = list.map(s => s.choices ? LF.select(s.label, s.choices.map(c => [c, c.replace(/ of$/, '').toLowerCase()]), { class: 'mini-select', 'aria-label': 'Which' }) : null);
     LF.sheet.open({
       title: 'Also link?', cancel: 'Skip', doneLabel: 'Add',
       body: h('div', { class: 'form' },
-        h('p', { class: 'muted', text: 'These follow from the connection you added. Untick any that are not right, such as a half-sibling or a step-parent.' }),
-        list.map((s, i) => h('label', { class: 'switch-line' }, boxes[i], h('b', { text: s.text })))),
+        h('p', { class: 'muted', text: why + ' Untick any that are not right, such as a half-sibling or a step-parent.' }),
+        list.map((s, i) => h('label', { class: 'switch-line' }, boxes[i], h('b', { text: s.text }), picks[i]))),
       done: () => {
         let n = 0;
         list.forEach((s, i) => {
           if (!boxes[i].checked) return;
           const o = LF.Store.get('contacts', s.owner);
           if (!o) return;
-          LF.Store.put('contacts', Object.assign({}, o, { relations: (o.relations || []).concat({ label: s.label, contactId: s.other }) }));
+          LF.Store.put('contacts', Object.assign({}, o, { relations: (o.relations || []).concat({ label: picks[i] ? picks[i].value : s.label, contactId: s.other }) }));
           n++;
         });
         if (n) LF.toast(n === 1 ? 'Added 1 connection' : 'Added ' + n + ' connections');

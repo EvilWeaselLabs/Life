@@ -757,3 +757,5 @@ a.info-line .info-value { color: var(--accent); }
 .conn-choices .pill-btn { padding: 8px 14px; }
 .conn-custom { display: flex; gap: 8px; margin-bottom: 16px; }
 .conn-custom input { flex: 1; min-width: 0; }
+.switch-line .mini-select { flex: none; width: auto; max-width: none; margin-left: auto; }
+.conn-missing { justify-self: start; }

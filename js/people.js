@@ -10,7 +10,7 @@ LF.People = (function () {
     addresses: ['Home', 'Work', 'Other'],
     links: ['Website', 'Instagram', 'LinkedIn', 'Other'],
     dates: ['Anniversary', 'Name day', 'Memorial', 'Other'],
-    relations: ['Partner', 'Parent of', 'Child of', 'Sibling', 'Grandparent of', 'Grandchild of', 'Uncle of', 'Auntie of', 'Nephew or niece of', 'Cousin', 'Friend', 'Colleague', 'Other']
+    relations: ['Partner', 'Parent of', 'Child of', 'Sibling', 'Grandparent of', 'Grandchild of', 'Uncle of', 'Auntie of', 'Nephew of', 'Niece of', 'Cousin', 'Friend', 'Colleague', 'Other']
   };
   let query = '';
   let tag = '';
