@@ -27,8 +27,13 @@ LF.Connections = (function () {
         const key = [a.id, b.id].sort().join('|');
         const e = edges.get(key) || { a: a.id, b: b.id, labels: [] };
         const k = kind(r.label);
+        const g = gen(r.label);
         if (k === 'child' || k === 'parent') { e.parent = k === 'child' ? a.id : b.id; e.parentText = phrase(r.label, k === 'child'); }
-        else if (r.label && !e.labels.includes(r.label)) e.labels.push(r.label);
+        else {
+          if (g) e.drop = g > 0 ? { lower: b.id, n: g } : { lower: a.id, n: -g };
+          else if (g === 0) e.same = true;
+          if (r.label && !e.labels.includes(r.label)) e.labels.push(r.label);
+        }
         edges.set(key, e);
       }
     }
@@ -89,7 +94,7 @@ LF.Connections = (function () {
     const has = (e, k) => e.labels.some(l => kind(l) === k);
     const other = (e, id) => e.a === id ? e.b : e.a;
     const touches = id => edges.filter(e => e.a === id || e.b === id);
-    const strong = e => e.parent || has(e, 'partner') || has(e, 'sibling');
+    const strong = e => e.parent || e.drop || e.same || has(e, 'partner') || has(e, 'sibling');
 
     // Generations: a child sits one row below a parent; partners, siblings and others share a row.
     const lv = new Map([[grp.nodes[0].id, 0]]);
@@ -100,7 +105,7 @@ LF.Connections = (function () {
         for (const e of touches(u)) {
           const v = other(e, u);
           if (!strong(e) || lv.has(v)) continue;
-          lv.set(v, lv.get(u) + (!e.parent ? 0 : e.parent === u ? 1 : -1));
+          lv.set(v, lv.get(u) + (e.parent ? (e.parent === u ? 1 : -1) : e.drop ? (e.drop.lower === v ? e.drop.n : -e.drop.n) : 0));
           q.push(v);
         }
       }
@@ -177,6 +182,8 @@ LF.Connections = (function () {
         if (e.parent) continue;
         const a = pos.get(e.a), b = pos.get(e.b);
         const shared = parentsOf(e.a).some(p => parentsOf(e.b).includes(p));
+        // A grandparent already linked through a parent in the tree needs no line of its own.
+        if (e.drop && e.drop.n === 2 && parentsOf(e.drop.lower).some(p => parentsOf(p).includes(other(e, e.drop.lower)))) continue;
         const text = e.labels.filter(l => !(shared && kind(l) === 'sibling'));
         if (!text.length) continue;
         const family = has(e, 'partner') || has(e, 'sibling');
@@ -281,10 +288,10 @@ LF.Connections = (function () {
 
   // Labels read the other way round, such as Godchild of and Godparent of, kept in the settings.
   const pairs = () => LF.settings().labelPairs || {};
-  const reverse = label => pairs()[label] || '';
+  const reverse = label => pairs()[label] || BUILT[label] || '';
   const SAME = ['Friend', 'Colleague', 'Other'];
   // A label of your own that has no wording for the other person's page yet.
-  const needsReverse = label => !!label && !kind(label) && !SAME.includes(label) && !(label in pairs());
+  const needsReverse = label => !!label && !kind(label) && !SAME.includes(label) && !(label in pairs()) && !(label in BUILT);
 
   // Saves how a label reads from the other person's side, both ways round.
   function setReverse(label, rev, old) {
@@ -376,7 +383,7 @@ LF.Connections = (function () {
       body: h('div', { class: 'form' },
         current.length ? h('p', { class: 'muted', text: 'Now: ' + nameA + ' is ' + current.join(', ').toLowerCase() + ' ' + nameB + '.' }) : null,
         h('p', { text: nameA + ' is ...' }),
-        h('div', { class: 'conn-choices' }, ['Parent of', 'Child of', 'Partner', 'Sibling', 'Friend', 'Colleague'].map(opt)),
+        h('div', { class: 'conn-choices' }, ['Parent of', 'Child of', 'Partner', 'Sibling', 'Grandparent of', 'Grandchild of', 'Uncle of', 'Auntie of', 'Nephew or niece of', 'Cousin', 'Friend', 'Colleague'].map(opt)),
         h('div', { class: 'conn-custom' }, custom, h('button', { type: 'button', class: 'pill-btn', text: 'Save', onclick: () => save(custom.value) })),
         current.length ? h('button', { type: 'button', class: 'danger-btn', text: 'Remove the connection', onclick: () => {
           if (without(A).length !== (A.relations || []).length) LF.Store.put('contacts', Object.assign({}, A, { relations: without(A) }));
@@ -445,6 +452,16 @@ LF.Connections = (function () {
     for (const o of LF.Store.all('contacts')) for (const r of o.relations || []) if (r.contactId === c.id) out.push({ other: o, label: r.label });
     return out;
   }
+
+  // Wider family labels and how each reads the other way round.
+  const BUILT = {
+    'Grandparent of': 'Grandchild of', 'Grandchild of': 'Grandparent of', 'Cousin': 'Cousin',
+    'Uncle of': 'Nephew or niece of', 'Auntie of': 'Nephew or niece of',
+    'Nephew or niece of': 'Uncle or auntie of', 'Uncle or auntie of': 'Nephew or niece of'
+  };
+  // How many generations below the first person the second is, for the wider family labels.
+  const GEN = { 'grandparent of': 2, 'grandchild of': -2, 'uncle of': 1, 'auntie of': 1, 'aunt of': 1, 'uncle or auntie of': 1, 'nephew or niece of': -1, 'nephew of': -1, 'niece of': -1, 'cousin': 0, 'cousin of': 0 };
+  const gen = label => GEN[(label || '').trim().toLowerCase()];
 
   // 'parent', 'child', 'sibling' or 'partner' for family labels, else null; step and half count, grand and in-law do not.
   function kind(label) {
