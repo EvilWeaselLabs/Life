@@ -433,7 +433,7 @@ LF.People = (function () {
 
   // A label saved on the other person, as this person would say it: Parent of reads Child of, Sibling and Partner stay.
   function viewLabel(label) {
-    if (!LF.Connections.kind(label)) return label;
+    if (!LF.Connections.kind(label)) return LF.Connections.reverse(label) || label;
     const l = LF.Connections.phrase(label, false);
     return l === 'Sibling of' ? 'Sibling' : l === 'Partner of' ? 'Partner' : l;
   }
@@ -548,6 +548,8 @@ LF.People = (function () {
         if (saved.me) for (const o of LF.Store.all('contacts')) if (o.me && o.id !== saved.id) { delete o.me; LF.Store.put('contacts', o); }
         if (isNew) location.hash = '#/people/' + saved.id;
         if (others || JSON.stringify((c && c.relations) || []) !== JSON.stringify(saved.relations || [])) setTimeout(() => LF.Connections.suggest(c || { id: saved.id }), 250);
+        const fresh = (saved.relations || []).find(r => r.contactId && LF.Store.get('contacts', r.contactId) && LF.Connections.needsReverse(r.label));
+        if (fresh) setTimeout(() => LF.Connections.askReverse(fresh.label, shortName(saved), shortName(LF.Store.get('contacts', fresh.contactId))), 400);
       }
     });
   }

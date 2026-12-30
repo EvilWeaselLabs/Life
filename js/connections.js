@@ -171,14 +171,14 @@ LF.Connections = (function () {
     for (const e of edges) { const a = pos.get(e.a), b = pos.get(e.b); if (!e.parent && a.y === 0 && b.y === 0 && between(a, b)) rise = Math.max(rise, liftFor(a, b)); }
 
     function draw(root) {
-      const label = (text, px, py) => root.append(svg('text', { x: px, y: py, class: 'conn-label' }, text));
+      const label = (text, px, py) => root.append(typeof text === 'string' ? svg('text', { x: px, y: py, class: 'conn-label' }, text) : labelEl(text, px, py));
       // Partners, unrelated siblings and other links: side by side, an arc over the row, or a dashed line across rows.
       for (const e of edges) {
         if (e.parent) continue;
         const a = pos.get(e.a), b = pos.get(e.b);
         const shared = parentsOf(e.a).some(p => parentsOf(e.b).includes(p));
-        const text = e.labels.filter(l => !(shared && kind(l) === 'sibling')).join(' / ');
-        if (!text) continue;
+        const text = e.labels.filter(l => !(shared && kind(l) === 'sibling'));
+        if (!text.length) continue;
         const family = has(e, 'partner') || has(e, 'sibling');
         if (a.y !== b.y) {
           root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line dashed' }));
@@ -241,7 +241,7 @@ LF.Connections = (function () {
     else for (const e of grp.edges) {
       const a = pos.get(e.a), b = pos.get(e.b);
       root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'conn-line' }));
-      if (e.labels.length) root.append(svg('text', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 4, class: 'conn-label' }, e.labels.join(' / ')));
+      if (e.labels.length) root.append(labelEl(e.labels, (a.x + b.x) / 2, (a.y + b.y) / 2 + 4));
       if (e.parent) {
         const p = pos.get(e.parent), q = e.parent === e.a ? b : a, d = Math.max(1, Math.hypot(q.x - p.x, q.y - p.y)), t = Math.min(0.5, Math.max(0.3, (R + 34) / d));
         root.append(svg('text', { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t + 4, class: 'conn-label' }, e.parentText));
@@ -263,6 +263,78 @@ LF.Connections = (function () {
       else root.append(x.c ? svg('a', { href: '#/people/' + x.c.id }, g) : g);
     }
     return root;
+  }
+
+  // A label on a line; while editing, a single label can be tapped to rename it everywhere.
+  function labelEl(labels, x, y) {
+    const el = svg('text', { x, y, class: 'conn-label' + (editing && labels.length === 1 ? ' editable' : '') }, labels.join(' / '));
+    if (editing && labels.length === 1) el.addEventListener('click', () => renameLabel(labels[0]));
+    return el;
+  }
+
+  // Every label in use, most used first, with how many connections have it.
+  function labelsInUse() {
+    const count = new Map();
+    for (const c of LF.Store.all('contacts')) for (const r of c.relations || []) if (r.label) count.set(r.label, (count.get(r.label) || 0) + 1);
+    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }
+
+  // Labels read the other way round, such as Godchild of and Godparent of, kept in the settings.
+  const pairs = () => LF.settings().labelPairs || {};
+  const reverse = label => pairs()[label] || '';
+  const SAME = ['Friend', 'Colleague', 'Other'];
+  // A label of your own that has no wording for the other person's page yet.
+  const needsReverse = label => !!label && !kind(label) && !SAME.includes(label) && !(label in pairs());
+
+  // Saves how a label reads from the other person's side, both ways round.
+  function setReverse(label, rev, old) {
+    const p = Object.assign({}, pairs());
+    if (old && p[old] && p[p[old]] === old) delete p[p[old]];
+    if (old) delete p[old];
+    if (rev) { p[label] = rev; if (rev !== label) p[rev] = label; }
+    LF.Store.setSetting('labelPairs', p);
+  }
+
+  // Asks how a new label reads on the other person's page; a is label b.
+  function askReverse(label, a, b) {
+    const input = LF.input('', { placeholder: 'Such as Godparent of', autocapitalize: 'words', 'aria-label': 'Other way round' });
+    const sheet = LF.sheet.open({
+      title: 'The other way round', doneLabel: 'Save', cancel: 'Skip',
+      body: h('form', { class: 'form', onsubmit: e => { e.preventDefault(); input.closest('.sheet').querySelector('.sheet-head .strong').click(); } },
+        h('p', { text: a + ' is ' + label.toLowerCase() + ' ' + b + '. What is ' + b + ' to ' + a + '?' }),
+        input,
+        h('button', { type: 'button', class: 'pill-btn ghost', text: 'The same both ways', onclick: () => { setReverse(label, label); sheet.close(); } })),
+      done: () => {
+        const rev = input.value.trim();
+        if (!rev) { LF.toastError('Type how it reads, or choose The same both ways'); return false; }
+        setReverse(label, rev);
+        LF.toast(b + ' is ' + rev.toLowerCase() + ' ' + a);
+      }
+    });
+  }
+
+  // Renames a label on every connection that has it, and how it reads the other way round.
+  function renameLabel(from) {
+    const n = labelsInUse().find(x => x[0] === from);
+    const input = LF.input(from, { placeholder: 'Label', autocapitalize: 'words', 'aria-label': 'New label' });
+    const back = kind(from) ? null : LF.input(reverse(from) === from ? '' : reverse(from), { placeholder: 'Such as Godparent of', autocapitalize: 'words', 'aria-label': 'Other way round' });
+    LF.sheet.open({
+      title: 'Rename label', doneLabel: 'Rename',
+      body: h('form', { class: 'form', onsubmit: e => { e.preventDefault(); input.closest('.sheet').querySelector('.sheet-head .strong').click(); } },
+        h('p', { class: 'muted', text: 'Changes ' + from + ' on ' + (n ? n[1] : 0) + (n && n[1] === 1 ? ' connection' : ' connections') + ', on everyone\u2019s pages.' }), input,
+        back ? LF.field('On the other person\u2019s page', back, 'Leave empty when it reads the same both ways') : null),
+      done: () => {
+        const to = input.value.trim();
+        if (!to) { LF.toastError('Give the label a name'); return false; }
+        if (back) setReverse(to, back.value.trim() || to, from);
+        if (to === from) return;
+        LF.undoable('Renamed ' + from + ' to ' + to, () => {
+          for (const c of LF.Store.all('contacts')) if ((c.relations || []).some(r => r.label === from)) {
+            LF.Store.put('contacts', Object.assign({}, c, { relations: c.relations.map(r => r.label === from ? Object.assign({}, r, { label: to }) : r) }));
+          }
+        });
+      }
+    });
   }
 
   // Edit: tap two people to connect them; extra holds people added to the diagram for this.
@@ -296,6 +368,7 @@ LF.Connections = (function () {
       sheet.close();
       LF.toast(nameA + ' is ' + phrase(label, true).toLowerCase() + ' ' + nameB);
       setTimeout(() => suggest(before), 250);
+      if (needsReverse(label)) setTimeout(() => askReverse(label, nameA, nameB), 400);
     };
     const opt = l => h('button', { type: 'button', class: 'pill-btn ghost', text: l, onclick: () => save(l) });
     const sheet = LF.sheet.open({
@@ -348,7 +421,9 @@ LF.Connections = (function () {
           h('button', { class: 'text-btn' + (editing ? ' strong' : ''), text: editing ? 'Done' : 'Edit', onclick: toggleEdit })),
         editing ? h('div', { class: 'conn-edit' },
           h('p', { class: 'muted', text: picked ? 'Now tap who ' + LF.People.shortName(LF.Store.get('contacts', picked)) + ' is connected to, or tap them again to let go.' : 'Tap one person, then another, to connect them or change how they are connected.' }),
-          adder()) : null),
+          adder(),
+          labelsInUse().length ? h('div', { class: 'conn-labels' }, h('span', { class: 'muted small', text: 'Labels (tap to rename everywhere)' }),
+            h('div', { class: 'chips' }, labelsInUse().map(([l, k]) => h('button', { type: 'button', class: 'chip', onclick: () => renameLabel(l) }, l + ' ', h('span', { class: 'muted', text: String(k) }))))) : null) : null),
       shown.length ? h('div', { class: 'conn-groups' }, shown.map(grp => centred(h('div', { class: 'card conn-card' }, diagram(grp, focusId)))))
         : h('p', { class: 'muted pad', text: focus ? 'No connections yet. Add one in Edit, under Connections.' : 'No connections yet. On someone\u2019s page, choose Edit and add a connection with a label such as Partner or Friend.' })));
   }
@@ -392,6 +467,7 @@ LF.Connections = (function () {
   function phrase(label, mine) {
     const k = kind(label);
     const l = (label || '').trim();
+    if (!k && !mine && reverse(l)) return reverse(l);
     if (!k) return mine ? l || 'Related' : !l ? 'Connected to' : /\sof$/i.test(l) ? l : l + ' of';
     const pre = (l.match(/^(step|half)[- ]?/i) || [])[1];
     const word = (pre ? pre.toLowerCase() + (pre.toLowerCase() === 'half' ? '-' : '') : '') + (mine ? INV[k] : k);
@@ -486,5 +562,5 @@ LF.Connections = (function () {
     });
   }
 
-  return { render, incoming, suggest, phrase, editLabel, kind };
+  return { render, incoming, suggest, phrase, editLabel, kind, reverse, needsReverse, askReverse };
 })();

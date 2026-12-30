@@ -746,6 +746,8 @@ a.info-line .info-value { color: var(--accent); }
 .drafts.cal-drafts { margin: 0 16px 10px; flex: none; }
 .conn-edit { margin-top: 8px; display: grid; gap: 8px; }
 .conn-edit p { margin: 0; font-size: 14px; }
+.conn-labels .chips { margin: 6px 0 0; }
+.conn-label.editable { fill: var(--accent); cursor: pointer; }
 .conn-node.picked circle:not(.conn-back) { stroke: var(--accent); stroke-width: 4; }
 .conn-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .conn-choices .pill-btn { padding: 8px 14px; }
