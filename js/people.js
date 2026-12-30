@@ -61,6 +61,7 @@ LF.People = (function () {
     let list = LF.Store.all('contacts').filter(c => {
       if (tag === '*fav' && !c.favourite) return false;
       if (tag === '*gifts' && !c.giftReminders) return false;
+      if (tag === '*nobday' && c.birthday) return false;
       if (tag && tag[0] !== '*' && !(c.tags || []).includes(tag)) return false;
       return !q || q.split(/\s+/).every(w => haystack(c).includes(w));
     });
@@ -224,7 +225,7 @@ LF.People = (function () {
     pane.addEventListener('scroll', follow, { passive: true });
     pane.addEventListener('scroll', () => { if (pane.getClientRects().length) listY = pane.scrollTop; }, { passive: true });
     const chip = (val, label) => h('button', { class: 'chip' + (tag === val ? ' on' : ''), text: label, onclick: () => { tag = tag === val ? '' : val; chips.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.v === tag)); fill(); }, 'data-v': val });
-    chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'),
+    chips.append(chip('', 'All'), chip('*fav', 'Favourites'), chip('*gifts', 'Gift list'), chip('*nobday', 'No birthday'),
       ...tags().map(t => h('a', { class: 'chip tag-link', href: '#/tags/' + encodeURIComponent(t) }, LF.iconEl('tag', 13), t)));
     const connLink = h('a', { class: 'text-btn conn-link', href: '#/connections' }, LF.iconEl('network', 18), 'Connections');
     search.addEventListener('input', () => { query = search.value; clear.hidden = !query; fill(); });
