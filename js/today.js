@@ -49,7 +49,7 @@ LF.Today = (function () {
     if (jobs.length) {
       page.append(h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'Jobs' }), h('a', { class: 'text-btn', href: '#/jobs', text: 'All jobs' })),
-        h('div', { class: 'card' }, jobs.map(j => LF.Jobs.row(j, today)))));
+        LF.Jobs.dayCard(jobs, today)));
     }
 
     if (gifts.length || reminders.length) {

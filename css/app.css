@@ -421,7 +421,7 @@ html, body { overflow-x: clip; overscroll-behavior-x: none; }
 .bday-row.today .occ-date b { color: var(--accent); }
 .bday-icon { flex: none; }
 .job-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
-.card > .job-row + .job-row { border-top: 1px solid var(--line); }
+.card > .job-row + .job-row, .job-day > .job-row + .job-row, .job-day + .job-day { border-top: 1px solid var(--line); }
 .job-tick { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #68d391; color: transparent; display: inline-flex; align-items: center; justify-content: center; }
 @media (hover: hover) { .job-tick:hover { color: #68d391; } }
 .job-row.late .job-tick { border-color: #ff7a6b; }

@@ -11,9 +11,18 @@ LF.Jobs = (function () {
   const history = () => LF.Store.all('jobs').filter(j => j.finished).sort((a, b) => b.finished - a.finished);
   const peopleOf = j => (j.contactIds || []).map(id => LF.Store.get('contacts', id)).filter(Boolean);
 
-  // Open jobs dated on or before today, with the gift jobs showing today.
+  // Place of a dated job among the jobs shown on the same day; unplaced ones follow, by date.
+  const byDay = (a, b) => (a.dayOrder != null ? a.dayOrder : 1e15) - (b.dayOrder != null ? b.dayOrder : 1e15) || (a.date || '').localeCompare(b.date || '') || (a.created || 0) - (b.created || 0);
+
+  // Open jobs dated on or before today in their day order, with the gift jobs showing today.
   function due(today) {
-    return open().filter(j => j.date && j.date <= today).concat(giftJobs(today, today));
+    return open().filter(j => j.date && j.date <= today).sort(byDay).concat(giftJobs(today, today));
+  }
+
+  // A card of jobs for one day that can be dragged into order; gift jobs stay at the end.
+  function dayCard(jobs, today, cls) {
+    const real = jobs.filter(j => !j.gift);
+    return LF.sortable(h('div', { class: cls || 'card' }, jobs.map(j => row(j, today))), { item: '.job-row:not(.gift-job)', drop: (a, b) => moveJob(real, a, b, 'dayOrder') });
   }
 
   // Gift jobs: worked out from occasions without a bought gift, shown from some days before until the day.
@@ -69,13 +78,16 @@ LF.Jobs = (function () {
   const byRank = (a, b) => rank(a) - rank(b);
 
   // Moves one job between its new neighbours, renumbering the group only when there is no room.
-  function moveJob(group, from, to) {
+  // key is order for a list place, or dayOrder for a place among the jobs on one day.
+  function moveJob(group, from, to, key) {
+    key = key || 'order';
+    const rank = j => j[key] != null ? j[key] : key === 'order' ? j.created || 0 : 1e15;
     const moved = group[from], rest = group.filter(j => j !== moved);
     const prev = rest[to - 1], next = rest[to];
     const order = prev && next ? (rank(prev) + rank(next)) / 2 : prev ? rank(prev) + 1000 : next ? rank(next) - 1000 : 0;
-    if ((!prev || order > rank(prev)) && (!next || order < rank(next))) { LF.Store.put('jobs', Object.assign({}, moved, { order })); return; }
+    if (group.every(j => j[key] != null || key === 'order') && (!prev || order > rank(prev)) && (!next || order < rank(next))) { LF.Store.put('jobs', Object.assign({}, moved, { [key]: order })); return; }
     rest.splice(to, 0, moved);
-    rest.forEach((j, i) => { if (j.order !== i * 1000) LF.Store.put('jobs', Object.assign({}, j, { order: i * 1000 })); });
+    rest.forEach((j, i) => { if (j[key] !== i * 1000) LF.Store.put('jobs', Object.assign({}, j, { [key]: i * 1000 })); });
   }
 
   // An order for a new job at a place in a group, renumbering the group when there is no room.
@@ -148,7 +160,7 @@ LF.Jobs = (function () {
     const ppl = peopleOf(j);
     const late = j.date && j.date < today;
     const sub = [j.gift ? giftWhen(j) : j.date ? whenText(j, today) + (j.list && !bare ? ' \u00b7 ' + j.list : '') : bare ? '' : whenText(j, today), j.gift ? '' : ppl.map(LF.People.shortName).join(', ')].filter(Boolean).join(' \u00b7 ');
-    return h('div', { class: 'job-row' + (late ? ' late' : '') },
+    return h('div', { class: 'job-row' + (late ? ' late' : '') + (j.gift ? ' gift-job' : '') },
       h('button', { class: 'job-tick', 'aria-label': 'Done: ' + j.title, title: 'Done', onclick: () => finish(j, 'done') }, LF.iconEl('check', 16)),
       h('button', { class: 'job-text', onclick: () => edit(j) },
         h('span', { class: 'person-name' }, j.gift ? LF.iconEl('gift', 14, 'job-gift-icon') : null, j.title, j.repeat && j.date ? h('span', { class: 'job-repeat', title: repeatText(j.repeat) }, LF.iconEl('repeat', 13)) : null),
@@ -174,12 +186,14 @@ LF.Jobs = (function () {
     main.className = 'view jobs';
     const today = D.today();
     const list = open();
-    const late = list.filter(j => j.date && j.date < today);
-    const now = list.filter(j => j.date === today).concat(giftJobs(today, today));
-    const later = list.filter(j => j.date && j.date > today);
+    const late = list.filter(j => j.date && j.date < today).sort(byDay);
+    const now = list.filter(j => j.date === today).sort(byDay).concat(giftJobs(today, today));
+    const later = list.filter(j => j.date && j.date > today).sort((a, b) => a.date.localeCompare(b.date) || byDay(a, b));
+    const days = [];
+    for (const j of later) { if (!days.length || days[days.length - 1][0].date !== j.date) days.push([]); days[days.length - 1].push(j); }
     const todo = list.filter(j => !j.date && !j.list).sort(byRank);
     const past = history();
-    const section = (title, items) => items.length ? h('section', { class: 'block' }, h('h3', { text: title }), h('div', { class: 'card' }, items.map(j => row(j, today)))) : null;
+    const section = (title, items) => items.length ? h('section', { class: 'block' }, h('h3', { text: title }), dayCard(items, today)) : null;
     const folder = name => {
       const items = list.filter(j => j.list === name).sort(byRank);
       if (!items.length) return null;
@@ -202,7 +216,7 @@ LF.Jobs = (function () {
       later.length ? h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'Coming up' }),
           h('button', { class: 'text-btn', text: showLater ? 'Hide' : 'Show ' + later.length, onclick: () => { showLater = !showLater; render(main); } })),
-        showLater ? h('div', { class: 'card' }, later.map(j => row(j, today))) : null) : null,
+        showLater ? h('div', { class: 'card' }, days.map(d => dayCard(d, today, 'job-day'))) : null) : null,
       h('section', { class: 'block' },
         h('div', { class: 'block-head' }, h('h3', { text: 'Lists' }),
           h('span', { class: 'block-tools' },
@@ -327,5 +341,5 @@ LF.Jobs = (function () {
     return h('section', { class: 'block' }, h('h3', { text: 'Jobs' }), h('div', { class: 'card' }, mine.map(j => row(j, today))));
   }
 
-  return { render, edit, due, open, shownOn, section, row, finish, giftJobs };
+  return { dayCard, render, edit, due, open, shownOn, section, row, finish, giftJobs };
 })();
